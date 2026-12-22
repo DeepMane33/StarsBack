@@ -5,7 +5,8 @@
 //  Teaches:
 //   • Vision framework request lifecycle
 //   • DROP-IF-BUSY: never let inference queue up (latency = enemy)
-//   • TEMPORAL SMOOTHING: blend masks across frames to stop edge flicker
+//   • SMOOTHING CHAIN: feather the blocky mask (blur + contrast), then
+//     blend across frames to stop edge flicker
 //   • Handling both possible model output types (image vs tensor)
 //
 
@@ -124,7 +125,8 @@ final class SkySegmenter {
 
             if let mask {
                 let full = Self.scale(mask, to: extent)
-                let smoothed = self.smooth(full)
+                let feathered = Self.feather(full, extent: extent)
+                let smoothed = self.smooth(feathered)
                 completion(smoothed, ms)
             }
         }
@@ -172,6 +174,23 @@ final class SkySegmenter {
         return mask
             .transformed(by: CGAffineTransform(scaleX: sx, y: sy))
             .cropped(to: extent)
+    }
+
+    /// Spatial stage of the smoothing chain: the upscaled mask is blocky
+    /// (a small square stretched ~5× vertically), so blur it to antialias
+    /// the sky edge, then push contrast to re-sharpen around 0.5 — a soft
+    /// threshold. Two details matter: `clampedToExtent` stops the blur from
+    /// pulling transparent border pixels into the frame edge, and the crop
+    /// undoes the blur's grown extent so the blend geometry stays honest.
+    private static func feather(_ mask: CIImage, extent: CGRect) -> CIImage {
+        let radius = max(3, extent.height * 0.006)
+        let blurred = mask.clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: radius])
+            .cropped(to: extent)
+        guard let contrast = CIFilter(name: "CIColorControls") else { return blurred }
+        contrast.setValue(blurred, forKey: kCIInputImageKey)
+        contrast.setValue(1.45, forKey: kCIInputContrastKey)
+        return (contrast.outputImage ?? blurred).cropped(to: extent)
     }
 
     /// Anti-flicker: dissolve the new mask into the old one. Edges steadier,

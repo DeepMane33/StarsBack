@@ -4,7 +4,10 @@
 //
 //  Classic low-precision method: mean orbital elements (rates per day
 //  since J2000) → Kepler's equation → heliocentric coordinates →
-//  subtract Earth → geocentric → ecliptic → equatorial (RA/Dec).
+//  add (Earth → Sun) → geocentric → ecliptic → equatorial (RA/Dec).
+//  The element table is defined for d = JD − 2451543.5 (NOT J2000 noon
+//  2451545.0 — the sidereal-time formula in Astronomy.swift keeps that
+//  one; mixing them shifts the Moon's mean anomaly by ~19°).
 //  Accuracy is ~0.2° for the Moon (with main perturbations) and ~1° for
 //  planets — far better than a dot on screen needs. No dependencies.
 //
@@ -52,7 +55,7 @@ enum Ephemeris {
 
     /// Geocentric Sun: (RA°, Dec°, ecliptic longitude°).
     static func sun(date: Date) -> (ra: Double, dec: Double, lon: Double) {
-        let d = julianDate(from: date) - 2451545.0
+        let d = julianDate(from: date) - 2451543.5   // element-table epoch
         let el = earthElements(d: d)
         let E = solveKepler(meanAnomaly: el.m.radians, e: el.e)
         let xv = cos(E) - el.e
@@ -68,7 +71,7 @@ enum Ephemeris {
     /// Moon: (RA°, Dec°, illuminated fraction0…1, waxing?).
     static func moon(date: Date) -> (ra: Double, dec: Double, illumination: Double, waxing: Bool) {
         let jd = julianDate(from: date)
-        let d = jd - 2451545.0
+        let d = jd - 2451543.5                    // element-table epoch
 
         // Lunar orbital elements
         let n = 125.1228 - 0.0529538083 * d
@@ -162,7 +165,7 @@ enum Ephemeris {
 
     /// Planet: geocentric (RA°, Dec°).
     static func planet(_ p: Planet, date: Date) -> (ra: Double, dec: Double) {
-        let d = julianDate(from: date) - 2451545.0
+        let d = julianDate(from: date) - 2451543.5   // element-table epoch
         let el: Elements
         switch p {
         case .mercury: el = Elements(n: 48.3313 + 3.24587e-5 * d,
@@ -192,11 +195,21 @@ enum Ephemeris {
                                      m: 316.9670 + 0.0334442282 * d)
         }
 
-        let helio = heliocentric(el: el, d: d)
-        let earth = heliocentric(el: earthElements(d: d), d: d)
-        let gx = helio.x - earth.x
-        let gy = helio.y - earth.y
-        let gz = helio.z - earth.z
+        let helio = heliocentric(el: el, d: d)                     // Sun → planet
+        let sunVec = heliocentric(el: earthElements(d: d), d: d)   // Earth → Sun
+
+        // Arrow addition, exactly like walking directions on a line:
+        //   Earth → planet = (Earth → Sun) + (Sun → planet)
+        // CAREFUL: the element table's (w, M) pair is the SUN's
+        // (Schlyter convention — w = 282.94° is the Sun's perihelion),
+        // so this vector already points Earth → Sun, i.e. it IS the
+        // geocentric Sun. Subtracting it (the naive "planet − Earth")
+        // would flip every planet to the antisolar point — e.g. with
+        // the Sun 10 steps right and the planet 4 further right, you'd
+        // get 4 − 10 = −6 (left) instead of 10 + 4 = 14 (right).
+        let gx = sunVec.x + helio.x
+        let gy = sunVec.y + helio.y
+        let gz = sunVec.z + helio.z
 
         let lon = atan2(gy, gx).degrees
         let lat = atan2(gz, sqrt(gx * gx + gy * gy)).degrees

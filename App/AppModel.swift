@@ -59,6 +59,9 @@ final class AppModel: NSObject, ObservableObject {
     private var lastDragTranslation = CGSize.zero
     private var pendingTap: CGPoint?
     private var moonDragAccumulated: Double = 0
+    /// Live-mode Moon grab (finger-following calibration): where the finger
+    /// and the drawn Moon were when the grab began, in view points.
+    private var moonGrab: (finger: CGPoint, moon: CGPoint)? = nil
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -354,24 +357,105 @@ final class AppModel: NSObject, ObservableObject {
 
     // MARK: - Gestures (called from the SwiftUI overlay)
 
-    func dragChanged(translation: CGSize, viewSize: CGSize) {
+    func dragChanged(location: CGPoint, translation: CGSize, viewSize: CGSize) {
         let dx = translation.width - lastDragTranslation.width
         let dy = translation.height - lastDragTranslation.height
         lastDragTranslation = translation
 
-        if mode == .live {
-            // Moon-drag calibration: horizontal = yaw, vertical = pitch.
-            calibration.yaw += Double(dx) * 0.12
-            calibration.pitch = min(max(calibration.pitch - Double(dy) * 0.12, -60), 60)
-            moonDragAccumulated += Double(abs(dx) + abs(dy))
-        } else {
+        if mode == .demo {
             manual.drag(dx: Double(dx), dy: Double(dy))
             moonDragAccumulated += Double(abs(dx) + abs(dy))
+            return
         }
+
+        // LIVE: calibration only starts by grabbing the drawn Moon — a stray
+        // swipe across the sky must not move the sky. `translation == .zero`
+        // is true only on the gesture's first event, so the grab decision is
+        // made once, at touch-down.
+        if moonGrab == nil {
+            guard translation == .zero,
+                  let moon = moonScreenPoint(viewSize: viewSize),
+                  hypot(location.x - moon.x, location.y - moon.y) < 55 else { return }
+            moonGrab = (location, moon)
+            return
+        }
+        guard let grab = moonGrab else { return }
+
+        // Finger-following: the Moon sticks under the finger. Aim for the
+        // Moon's start position + how far the finger has travelled, then step
+        // yaw/pitch so the drawn Moon lands there (one Newton step per event).
+        let target = CGPoint(x: grab.moon.x + (location.x - grab.finger.x),
+                             y: grab.moon.y + (location.y - grab.finger.y))
+        guard let cur = moonScreenPoint(viewSize: viewSize) else { return }
+        let ex = target.x - cur.x, ey = target.y - cur.y
+        let (dYaw, dPitch) = moonFollowStep(errorX: ex, errorY: ey, viewSize: viewSize)
+        calibration.yaw = wrapDegrees(calibration.yaw + dYaw)
+        calibration.pitch = min(max(calibration.pitch + dPitch, -60), 60)
+        moonDragAccumulated += Double(abs(dx) + abs(dy))
     }
 
     func dragEnded() {
         lastDragTranslation = .zero
+        moonGrab = nil
+    }
+
+    /// Where the drawn Moon sits, in view points — the same projection the
+    /// renderer uses (calibration folded in), then buffer → view mapping,
+    /// the inverse of tap()'s. Matches drawMoon's `alt > -2` so everything
+    /// the kid can see is grabbable.
+    private func moonScreenPoint(viewSize: CGSize) -> CGPoint? {
+        guard let extent = pipeline.frame?.extent else { return nil }
+        let date = Date()
+        let params = SkyRenderParams(
+            date: date,
+            latitude: locationOverride ? 37.7749 : latitude,
+            longitude: locationOverride ? -122.4194 : longitude,
+            pointing: mode == .live ? motion.pointing : manual.pointing,
+            calibration: calibration,
+            darkness: darkness,
+            fieldOfView: camera.fieldOfView,
+            extent: extent
+        )
+        let moon = Ephemeris.moon(date: date)
+        let lst = localSiderealDegrees(jd: julianDate(from: date), longitudeEast: params.longitude)
+        let (alt, az) = equatorialToHorizontal(raDeg: moon.ra, dec: moon.dec,
+                                               latitudeDeg: params.latitude, lstDeg: lst)
+        guard alt > -2 else { return nil }
+        let ca = cos(alt.radians)
+        let v = Vec3(x: ca * cos(az.radians), y: ca * sin(az.radians), z: sin(alt.radians))
+        guard let p = params.projection().project(v) else { return nil }
+        return CGPoint(x: p.x * viewSize.width / max(1, extent.width),
+                       y: p.y * viewSize.height / max(1, extent.height))
+    }
+
+    /// One Newton step toward moving the drawn Moon by (errorX, errorY) view
+    /// points: nudge yaw/pitch by 1° each to see how many pixels per degree
+    /// the Moon moves, solve the 2×2, and clamp so a bad frame can't fling
+    /// the sky across the screen.
+    private func moonFollowStep(errorX: Double, errorY: Double,
+                                viewSize: CGSize) -> (Double, Double) {
+        let yaw0 = calibration.yaw, pitch0 = calibration.pitch
+        guard let p0 = moonScreenPoint(viewSize: viewSize) else { return (0, 0) }
+        calibration.yaw = yaw0 + 1
+        let px = moonScreenPoint(viewSize: viewSize)
+        calibration.yaw = yaw0
+        calibration.pitch = pitch0 + 1
+        let py = moonScreenPoint(viewSize: viewSize)
+        calibration.pitch = pitch0
+        guard let px, let py else { return (0, 0) }
+
+        let ax = px.x - p0.x, ay = px.y - p0.y      // pixels per ° yaw
+        let bx = py.x - p0.x, by = py.y - p0.y      // pixels per ° pitch
+        let det = ax * by - ay * bx
+        guard abs(det) > 1e-6 else { return (0, 0) }
+        let dYaw = (errorX * by - errorY * bx) / det
+        let dPitch = (ax * errorY - ay * errorX) / det
+        return (max(-15, min(15, dYaw)), max(-15, min(15, dPitch)))
+    }
+
+    private func wrapDegrees(_ a: Double) -> Double {
+        let w = (a + 360).truncatingRemainder(dividingBy: 360)
+        return w < 0 ? w + 360 : w
     }
 
     func tap(at viewPoint: CGPoint, viewSize: CGSize) {

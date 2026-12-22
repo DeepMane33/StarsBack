@@ -71,30 +71,34 @@ final class MotionPointing: PointingProvider {
 
     /// Converts the attitude rotation matrix into (alt, az, roll) of the
     /// BACK camera axis. Device frame: x = right edge, y = top edge,
-    /// z = out of the screen. World frame (ZVertical): x = North, y = East,
-    /// z = Up. The back camera looks along −z.
+    /// z = out of the screen. World frame (xTrueNorthZVertical): x = North,
+    /// y = **West**, z = Up — with z up and x north, y must be west for the
+    /// triad to stay right-handed (North × West = Up). The back camera looks
+    /// along −z. v_world = R · v_device.
     private func handle(_ m: CMDeviceMotion?) {
         guard let m else { return }
         let r = m.attitude.rotationMatrix      // v_world = R · v_device
 
-        // Camera axis in world (components: North, East, Up)
+        // Camera axis in world (components: North, West, Up)
         let fN = -r.m13
-        let fE = -r.m23
+        let fW = -r.m23
         let fU = -r.m33
 
         let alt = asin(min(max(fU, -1), 1)).degrees
-        let az = (atan2(fE, fN).degrees + 360).truncatingRemainder(dividingBy: 360)
+        // Azimuth runs north → east → south → west, but +y here is west,
+        // so the east component is −fW.
+        let az = (atan2(-fW, fN).degrees + 360).truncatingRemainder(dividingBy: 360)
 
         // Device "up" (top edge) in world:
-        let uN = r.m12, uE = r.m22, uU = r.m32
+        let uN = r.m12, uW = r.m22, uU = r.m32
 
         // Natural image up = world-up projected perpendicular to the view axis.
-        let f = Vec3(x: fN, y: fE, z: fU)
+        let f = Vec3(x: fN, y: fW, z: fU)
         let naturalUp = (Vec3.up - f * f.dot(Vec3.up)).normalized
         let naturalRight = Vec3.up.cross(f).normalized
 
-        let roll = atan2(uN * naturalRight.x + uE * naturalRight.y + uU * naturalRight.z,
-                         uN * naturalUp.x + uE * naturalUp.y + uU * naturalUp.z).degrees
+        let roll = atan2(uN * naturalRight.x + uW * naturalRight.y + uU * naturalRight.z,
+                         uN * naturalUp.x + uW * naturalUp.y + uU * naturalUp.z).degrees
 
         lock.lock()
         current = Pointing(alt: alt, az: az, roll: roll)

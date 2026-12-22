@@ -71,7 +71,9 @@ struct ContentView: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { g in
-                        model.dragChanged(translation: g.translation, viewSize: size)
+                        model.dragChanged(location: g.location,
+                                          translation: g.translation,
+                                          viewSize: size)
                     }
                     .onEnded { _ in
                         model.dragEnded()
