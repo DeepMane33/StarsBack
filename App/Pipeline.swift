@@ -57,7 +57,9 @@ final class Pipeline: @unchecked Sendable {
 
     // MARK: - Components
 
-    private let segmenter: SkySegmenter?
+    /// Loaded in the background after init (see AppModel.loadSegmenter);
+    /// attached via attachSegmenter(). Until then the fallback mask runs.
+    private var segmenter: SkySegmenter?
     private let renderer = SkyRenderer()
     private let ciContext = CIContext(options: [
         .cacheIntermediates: false,
@@ -77,6 +79,15 @@ final class Pipeline: @unchecked Sendable {
         self.segmenter = segmenter
     }
 
+    /// Phase 1 step 3: hands the background-loaded model to the pipeline.
+    /// Called from the main thread; ingest() runs on the camera queue,
+    /// so the swap happens under stateLock.
+    func attachSegmenter(_ newSegmenter: SkySegmenter?) {
+        stateLock.lock()
+        segmenter = newSegmenter
+        stateLock.unlock()
+    }
+
     // MARK: - Feeding the pipeline
 
     /// Called from the camera queue for every frame.
@@ -85,10 +96,11 @@ final class Pipeline: @unchecked Sendable {
         self.input = input
         pendingBuffer = buffer
         pendingMask = nil
+        let seg = segmenter            // may be attached later from main
         stateLock.unlock()
 
         // Kick segmentation (drop-if-busy is inside SkySegmenter).
-        segmenter?.submit(buffer) { [weak self] mask, ms in
+        seg?.submit(buffer) { [weak self] mask, ms in
             guard let self else { return }
             self.statsLock.lock()
             self._segmentMs = ms
@@ -103,8 +115,8 @@ final class Pipeline: @unchecked Sendable {
             if let buf, let inp { self.render(buffer: buf, mask: mask, input: inp) }
         }
 
-        // No model? Still render (mask-all-sky path used for fallback).
-        if segmenter == nil {
+        // No model? Still render (fallback horizon-mask path).
+        if seg == nil {
             stateLock.lock()
             let buf = pendingBuffer
             let inp = input
@@ -120,14 +132,15 @@ final class Pipeline: @unchecked Sendable {
         pendingBuffer = buffer
         let buf = pendingBuffer
         let inp = input
+        let seg = segmenter
         stateLock.unlock()
 
-        segmenter?.submit(buffer) { [weak self] mask, ms in
+        seg?.submit(buffer) { [weak self] mask, ms in
             guard let self else { return }
             self.statsLock.lock(); self._segmentMs = ms; self.statsLock.unlock()
             if let buf, let inp { self.render(buffer: buf, mask: mask, input: inp) }
         }
-        if segmenter == nil, let buf, let inp {
+        if seg == nil, let buf, let inp {
             render(buffer: buf, mask: nil, input: inp)
         }
     }
@@ -203,17 +216,25 @@ final class Pipeline: @unchecked Sendable {
         }
     }
 
-    /// Fallback mask: white above ~58% height (sky), black below (ground).
+    /// Fallback mask: white (sky) ABOVE the horizon, black (ground)
+    /// below. Core Image puts y=0 at the BOTTOM of the image, so "up"
+    /// means larger y — the old version had the colours reversed, which
+    /// put the stars on the ground and left the real sky untouched.
+    /// The demo photo's skyline: average roofs ≈ 35% up, dome ≈ 50%,
+    /// so the cut at 56% keeps every silhouette black. The ±2.5% soft
+    /// band avoids a razor-straight edge across the frame.
     private static func horizonMask(extent: CGRect) -> CIImage {
+        let black = CIColor(red: 0, green: 0, blue: 0)
         guard let f = CIFilter(name: "CILinearGradient") else {
-            return CIImage(color: CIColor(color: UIColor.black)).cropped(to: extent)
+            return CIImage(color: black).cropped(to: extent)
         }
-        let cutY = extent.minY + extent.height * 0.58
-        f.setValue(CIVector(x: extent.midX, y: cutY), forKey: "inputPoint0")
-        f.setValue(CIVector(x: extent.midX, y: extent.minY), forKey: "inputPoint1")
-        f.setValue(CIColor(red: 0, green: 0, blue: 0), forKey: "inputColor0")
-        f.setValue(CIColor(red: 1, green: 1, blue: 1), forKey: "inputColor1")
-        return (f.outputImage ?? CIImage(color: CIColor(color: UIColor.black))).cropped(to: extent)
+        let horizonY = extent.minY + extent.height * 0.56
+        let soft = extent.height * 0.025
+        f.setValue(CIVector(x: extent.midX, y: horizonY + soft), forKey: "inputPoint0")
+        f.setValue(CIVector(x: extent.midX, y: horizonY - soft), forKey: "inputPoint1")
+        f.setValue(CIColor(red: 1, green: 1, blue: 1), forKey: "inputColor0")  // sky
+        f.setValue(black, forKey: "inputColor1")                              // ground
+        return (f.outputImage ?? CIImage(color: black)).cropped(to: extent)
     }
 
     /// Convert a CIImage back to a CGImage once (for still/demo sources).

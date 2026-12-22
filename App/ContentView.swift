@@ -26,7 +26,7 @@ struct ContentView: View {
 
                 // 1 + 2 — sky canvas and its gesture layer
                 SkyView(pipeline: model.pipeline,
-                        context: renderContext,
+                        ciContext: renderContext,
                         mode: model.mode,
                         onMoonDrag: { _, _ in },
                         onSkyDrag: { _, _ in },

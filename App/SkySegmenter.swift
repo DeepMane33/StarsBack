@@ -18,12 +18,15 @@ import QuartzCore
 
 enum SegmenterError: LocalizedError {
     case modelMissing
+    case modelCompileFailed(Error)
     case modelLoadFailed(Error)
 
     var errorDescription: String? {
         switch self {
         case .modelMissing:
             return "SkySegSmall.mlpackage is missing from the app bundle."
+        case .modelCompileFailed(let e):
+            return "Sky model failed to compile: \(e.localizedDescription)"
         case .modelLoadFailed(let e):
             return "Sky model failed to load: \(e.localizedDescription)"
         }
@@ -40,16 +43,48 @@ final class SkySegmenter {
     private let smoothing: Double = 0.5
 
     init() throws {
-        guard let url = Bundle.main.url(forResource: "SkySegSmall", withExtension: "mlpackage") else {
+        guard let packageURL = Bundle.main.url(forResource: "SkySegSmall", withExtension: "mlpackage") else {
             throw SegmenterError.modelMissing
         }
         do {
+            // STEP: compile .mlpackage → .mlmodelc FIRST (explicitly),
+            // then load the compiled artefact. Loading a raw mlpackage
+            // makes Core ML compile lazily on first use — which would
+            // stall the first camera frame instead of this background
+            // init. See compileOnce for the caching details.
+            let compiledURL = try Self.compileOnce(packageURL)
             let config = MLModelConfiguration()
             config.computeUnits = .all            // let Core ML pick the Neural Engine
-            let mlModel = try MLModel(contentsOf: url, configuration: config)
+            let mlModel = try MLModel(contentsOf: compiledURL, configuration: config)
             self.model = try VNCoreMLModel(for: mlModel)
+        } catch let e as SegmenterError {
+            throw e
         } catch {
             throw SegmenterError.modelLoadFailed(error)
+        }
+    }
+
+    /// Compiles the bundled .mlpackage exactly once and caches the
+    /// .mlmodelc in Caches/, so launches 2…n skip compilation entirely.
+    /// The cache name carries a version tag: rename it if the model file
+    /// in the repo is ever replaced.
+    private static func compileOnce(_ packageURL: URL) throws -> URL {
+        let fm = FileManager.default
+        guard let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first else {
+            // No caches directory (shouldn't happen): fall back to a
+            // plain compile into the system temp location.
+            do { return try MLModel.compileModel(at: packageURL) }
+            catch { throw SegmenterError.modelCompileFailed(error) }
+        }
+        let cached = caches.appendingPathComponent("SkySegSmall.v1.mlmodelc")
+        if fm.fileExists(atPath: cached.path) { return cached }
+        do {
+            let temporary = try MLModel.compileModel(at: packageURL)
+            try? fm.removeItem(at: cached)        // stale partial, if any
+            try fm.moveItem(at: temporary, to: cached)
+            return cached
+        } catch {
+            throw SegmenterError.modelCompileFailed(error)
         }
     }
 

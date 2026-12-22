@@ -122,14 +122,17 @@ extension SkyMTKView: MTKViewDelegate {
 
 struct SkyView: UIViewRepresentable {
     var pipeline: Pipeline
-    var context: CIContext
+    /// Our Core Image context — deliberately NOT named `context`, because
+    /// `makeUIView(context:)` receives SwiftUI's representable context of
+    /// the same name, and shadowing it once passed the wrong type.
+    var ciContext: CIContext
     var mode: AppMode
     var onMoonDrag: (Double, Double) -> Void
     var onSkyDrag: (Double, Double) -> Void
     var onTap: (CGPoint, CGSize) -> Void
 
     func makeUIView(context: Self.Context) -> SkyMTKView {
-        let view = SkyMTKView(pipeline: pipeline, context: context)
+        let view = SkyMTKView(pipeline: pipeline, context: ciContext)
         view.mode = mode
         view.onMoonDrag = onMoonDrag
         view.onSkyDrag = onSkyDrag

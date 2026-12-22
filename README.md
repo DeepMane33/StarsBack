@@ -65,28 +65,22 @@ sources in `App/`, assets in `Resources/`).
 
 1. Open the folder in **Swift Playgrounds 4.6+** (or Xcode 26) — it opens
    as an app playground named **SkySwap**.
-2. **Add the permission capabilities** (see next section) — required
-   before running on a device.
-3. Select your **iPhone** as the run destination and **Run**.
+2. Select your **iPhone** as the run destination and **Run**.
    (Camera needs a real device; Simulator/indoor → tap **DEMO**.)
-4. **File → Export As… → App Playground** → zip → upload.
+3. **File → Export As… → App Playground** → zip → upload.
 
 ### Capabilities & permission text
 
-The app asks for three capabilities. Add them and paste these exact
-purpose strings:
+The three capabilities and their purpose strings are **declared in
+`Package.swift`** (the `capabilities:` array), so Swift Playgrounds /
+Xcode generate the Info.plist keys automatically — nothing to add by
+hand:
 
-| Capability | Purpose string |
+| Capability | Purpose string (in `Package.swift`) |
 |---|---|
 | **Camera** | `SkySwap uses the camera to find the sky in your view so only the sky gets replaced.` |
 | **Core Location When in Use** | `SkySwap uses your location once to place the stars and Moon exactly where they are in your sky.` |
 | **Core Motion** | `SkySwap uses motion sensors to know which direction you are pointing.` |
-
-- **Swift Playgrounds:** sidebar → **App Settings → Capabilities → Add (＋)**
-  (Apple's documented flow; each capability has a default string, but add
-  ours for clarity and for distribution).
-- **Xcode:** select the package → **Signing & Capabilities** → add the
-  same three capabilities and their purpose strings.
 
 The in-app primer screen (`PermissionPrimerView`) explains all three in
 kid language *before* any system alert appears; prompts only fire after
@@ -102,8 +96,30 @@ kid language *before* any system alert appears; prompts only fire after
 3. Run on iPhone → primer appears → tap **Allow & start** →
    - camera alert shows **our** Camera purpose string,
    - location alert shows **our** Location purpose string,
-   - no alert crashes the app (missing-key crash = capabilities not added).
+   - motion access needs no alert (Core Motion is silent) — stars should
+     still track as you tilt the phone,
+   - no alert crashes the app (a missing-key crash would mean the
+     manifest capabilities didn't generate — send me the error).
 4. Tap **Explore in demo mode** instead → no alerts at all, demo runs.
+
+### TEST POINT #2 — model compile + sky shows through the mask
+
+1. **First launch is the slow one**: the `.mlpackage` is compiled to a
+   `.mlmodelc` in the background (see `SkySegmenter.compileOnce`). The
+   app must still render immediately using the **fallback horizon
+   mask** — stars in the top ~44% of the frame, real camera below. If it
+   stalls instead, the compile ran on the main thread — tell me.
+2. **Second launch**: no re-compile (cached file) — model-ready within
+   a second. `modelError` in the debug state stays empty.
+3. **Sky shows through**: point at open sky → the star field replaces
+   the sky within a frame or two; point at a building → the building
+   stays untouched (camera image). If the *ground* gets the stars
+   instead, the model mask is inverted — flip it in
+   `SkySegmenter.maskImage(from:)` (invert `v` → `1 − v`) and re-test.
+4. **Fallback polarity** (works without the model): with the model
+   missing, the demo photo must show stars over the sky area only —
+   skyline silhouette stays black and star-free. If stars land on the
+   buildings, `Pipeline.horizonMask` colours are swapped again.
 
 Simulator / no camera? Just tap **DEMO** — the full sky engine runs over
 the bundled photo with drag-to-look.

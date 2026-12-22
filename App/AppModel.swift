@@ -36,7 +36,7 @@ final class AppModel: NSObject, ObservableObject {
     let missions = MissionEngine()
     var calibration = CalibrationOffsets()
 
-    private let segmenter: SkySegmenter?
+    private var segmenter: SkySegmenter?
     let pipeline: Pipeline
     private let camera = CameraFeed()
     private let motion = MotionPointing()
@@ -65,21 +65,17 @@ final class AppModel: NSObject, ObservableObject {
     // MARK: - Init
 
     override init() {
-        var loaded: SkySegmenter?
-        var errText: String? = nil
-        do {
-            loaded = try SkySegmenter()
-        } catch {
-            // App still runs: pipeline falls back to a horizon mask.
-            loaded = nil
-            errText = error.localizedDescription
-        }
-        segmenter = loaded
-        pipeline = Pipeline(segmenter: loaded)
+        // The sky model is compiled + loaded in the background (first
+        // run compiles the .mlpackage, which can take a second or two).
+        // Until it lands, the pipeline renders with its horizon-mask
+        // fallback, so the app is usable from frame one.
+        segmenter = nil
+        pipeline = Pipeline(segmenter: nil)
         super.init()
 
-        modelReady = loaded != nil
-        modelError = errText
+        modelReady = false
+        modelError = nil
+        loadSegmenter()
 
         // NOTE: nothing permission-related happens here. The system prompts
         // must only appear AFTER the primer screen (see PermissionPrimerView),
@@ -90,6 +86,29 @@ final class AppModel: NSObject, ObservableObject {
         missions.objectWillChange
             .sink { [weak self] in self?.objectWillChange.send() }
             .store(in: &cancellables)
+    }
+
+    /// Phase 1 step 3: compile (first run) + load the model OFF the main
+    /// thread, then hand it to the pipeline.
+    private func loadSegmenter() {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var loaded: SkySegmenter?
+            var errText: String?
+            do {
+                loaded = try SkySegmenter()
+            } catch {
+                // App still runs: pipeline keeps the horizon-mask fallback.
+                loaded = nil
+                errText = error.localizedDescription
+            }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.segmenter = loaded
+                self.pipeline.attachSegmenter(loaded)
+                self.modelReady = loaded != nil
+                self.modelError = errText
+            }
+        }
     }
 
     // MARK: - Permission flow
