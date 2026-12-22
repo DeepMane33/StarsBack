@@ -16,6 +16,7 @@ import AVFoundation
 import CoreImage
 import CoreVideo
 import Foundation
+import QuartzCore
 
 /// Everything the pipeline needs from the app state each frame.
 struct PipelineInput {
@@ -173,8 +174,17 @@ final class Pipeline: @unchecked Sendable {
                     ]
                 ).cropped(to: extent)
             } else {
-                // No mask: top half of frame treated as sky (fallback demo path).
-                composited = camera
+                // No model: fall back to a "sky is the upper frame" gradient
+                // mask, so the app still demos end-to-end.
+                let fallback = Self.horizonMask(extent: extent)
+                composited = camera.applyingFilter(
+                    "CIBlendWithMask",
+                    parameters: [
+                        kCIInputBackgroundImageKey: camera,
+                        kCIInputMaskImageKey: fallback,
+                        kCIInputImageKey: sky
+                    ]
+                ).cropped(to: extent)
             }
 
             // FPS
@@ -190,6 +200,19 @@ final class Pipeline: @unchecked Sendable {
             self.latestExtent = extent
             self.outputLock.unlock()
         }
+    }
+
+    /// Fallback mask: white above ~58% height (sky), black below (ground).
+    private static func horizonMask(extent: CGRect) -> CIImage {
+        guard let f = CIFilter(name: "CILinearGradient") else {
+            return CIImage(color: .black).cropped(to: extent)
+        }
+        let cutY = extent.minY + extent.height * 0.58
+        f.setValue(CIVector(x: extent.midX, y: cutY), forKey: "inputPoint0")
+        f.setValue(CIVector(x: extent.midX, y: extent.minY), forKey: "inputPoint1")
+        f.setValue(CIColor(red: 0, green: 0, blue: 0), forKey: "inputColor0")
+        f.setValue(CIColor(red: 1, green: 1, blue: 1), forKey: "inputColor1")
+        return (f.outputImage ?? CIImage(color: .black)).cropped(to: extent)
     }
 
     /// Convert a CIImage back to a CGImage once (for still/demo sources).

@@ -12,6 +12,7 @@ import AVFoundation
 import Combine
 import CoreLocation
 import Foundation
+import ImageIO
 import SwiftUI
 
 enum AppMode: String { case live, demo }
@@ -63,19 +64,20 @@ final class AppModel: NSObject, ObservableObject {
 
     override init() {
         var loaded: SkySegmenter?
+        var errText: String? = nil
         do {
             loaded = try SkySegmenter()
         } catch {
-            // Handled below: app still runs, sky uses fallback.
+            // App still runs: pipeline falls back to a horizon mask.
             loaded = nil
-            segmenterErrorText = error.localizedDescription
+            errText = error.localizedDescription
         }
         segmenter = loaded
         pipeline = Pipeline(segmenter: loaded)
         super.init()
 
         modelReady = loaded != nil
-        modelError = segmenterErrorText
+        modelError = errText
 
         configureLocation()
         startLoops()
@@ -85,8 +87,6 @@ final class AppModel: NSObject, ObservableObject {
             .sink { [weak self] in self?.objectWillChange.send() }
             .store(in: &cancellables)
     }
-
-    private var segmenterErrorText: String? = nil
 
     // MARK: - Camera
 
@@ -147,17 +147,12 @@ final class AppModel: NSObject, ObservableObject {
     private func prepareDemo() {
         guard demoBuffer == nil else { return }
         // Load the bundled still photo (placeholder art) into a pixel buffer.
-        let names = ["DemoPhoto", "DemoPhoto.jpg"]
+        var url = Bundle.main.url(forResource: "DemoPhoto", withExtension: "jpg")
+        if url == nil { url = Bundle.main.url(forResource: "DemoPhoto", withExtension: nil) }
+
         var image: CGImage?
-        for name in names {
-            if let url = Bundle.main.url(forResource: name, withExtension: nil) ?? {
-                let noExt = name.replacingOccurrences(of: ".jpg", with: "")
-                return Bundle.main.url(forResource: noExt, withExtension: "jpg")
-            }() {
-                let src = CGImageSourceCreateWithURL(url as CFURL, nil)
-                image = src.flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
-                if image != nil { break }
-            }
+        if let u = url, let src = CGImageSourceCreateWithURL(u as CFURL, nil) {
+            image = CGImageSourceCreateImageAtIndex(src, 0, nil)
         }
 
         if let cg = image {
@@ -237,6 +232,13 @@ final class AppModel: NSObject, ObservableObject {
     // MARK: - Mission scoring
 
     private func tickMissions() {
+        // Surface the "drag the Moon" hint only while that mission is live.
+        if case .calibrateDrag = missions.active.kind {
+            showCalibrationHint = !missions.celebrated
+        } else if showCalibrationHint {
+            showCalibrationHint = false
+        }
+
         let extent = pipeline.frame?.extent ?? CGRect(x: 0, y: 0, width: 720, height: 1280)
         let params = SkyRenderParams(
             date: Date(),

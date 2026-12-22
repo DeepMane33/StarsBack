@@ -14,6 +14,7 @@ import CoreML
 import Vision
 import ImageIO
 import CoreImage
+import QuartzCore
 
 enum SegmenterError: LocalizedError {
     case modelMissing

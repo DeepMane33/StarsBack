@@ -5,7 +5,6 @@
 // Filter: magnitude <= 4.5 OR proper name known. RA in degrees.
 
 let catalogStars: [Star] = [
-    Star(ra: 0.0000, dec: 0.0000, mag: -26.70, bv: 0.66, name: "Sol", con: ""),
     Star(ra: 101.2872, dec: -16.7161, mag: -1.44, bv: 0.01, name: "Sirius", con: "CMa"),
     Star(ra: 95.9879, dec: -52.6957, mag: -0.62, bv: 0.16, name: "Canopus", con: "Car"),
     Star(ra: 213.9155, dec: 19.1824, mag: -0.05, bv: 1.24, name: "Arcturus", con: "Boo"),
