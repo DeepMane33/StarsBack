@@ -1,0 +1,349 @@
+//
+//  AppModel.swift
+//  SkySwap — the app's brain: modes, location, wiring, mission scoring.
+//
+//  Owns:
+//   • camera feed + Core Location (offline after first fix; graceful fallback)
+//   • live vs demo mode (demo = still photo + drag-to-look, full engine)
+//   • the per-frame loop that feeds Pipeline and ticks MissionEngine
+//
+
+import AVFoundation
+import Combine
+import CoreLocation
+import Foundation
+import SwiftUI
+
+enum AppMode: String { case live, demo }
+
+final class AppModel: NSObject, ObservableObject {
+
+    // MARK: - Published UI state
+
+    @Published var mode: AppMode = .live
+    @Published var darkness: Double = 0.6           // 0 = city, 1 = pristine
+    @Published var cameraAuthorized: Bool? = nil    // nil = not yet asked
+    @Published var modelReady = false
+    @Published var modelError: String? = nil
+    @Published var locationKnown = false
+    @Published var showCalibrationHint = false
+
+    // MARK: - Engines
+
+    let missions = MissionEngine()
+    var calibration = CalibrationOffsets()
+
+    private let segmenter: SkySegmenter?
+    let pipeline: Pipeline
+    private let camera = CameraFeed()
+    private let motion = MotionPointing()
+    private let manual = ManualPointing()
+    private let locationManager = CLLocationManager()
+
+    // MARK: - Location (offline once fixed; fallback = dark-friendly default)
+
+    private(set) var latitude = 37.7749        // fallback: San Francisco
+    private(set) var longitude = -122.4194
+    private var locationOverride: Bool { mode == .demo }
+
+    // MARK: - Demo assets
+
+    private var demoBuffer: CVPixelBuffer?
+    private var demoTimer: Timer?
+    private var missionTimer: Timer?
+
+    // Gesture bookkeeping
+    private var lastDragTranslation = CGSize.zero
+    private var pendingTap: CGPoint?
+    private var moonDragAccumulated: Double = 0
+
+    private var cancellables = Set<AnyCancellable>()
+
+    // MARK: - Init
+
+    override init() {
+        var loaded: SkySegmenter?
+        do {
+            loaded = try SkySegmenter()
+        } catch {
+            // Handled below: app still runs, sky uses fallback.
+            loaded = nil
+            segmenterErrorText = error.localizedDescription
+        }
+        segmenter = loaded
+        pipeline = Pipeline(segmenter: loaded)
+        super.init()
+
+        modelReady = loaded != nil
+        modelError = segmenterErrorText
+
+        configureLocation()
+        startLoops()
+
+        // Forward mission-engine changes so SwiftUI re-renders the card.
+        missions.objectWillChange
+            .sink { [weak self] in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+    }
+
+    private var segmenterErrorText: String? = nil
+
+    // MARK: - Camera
+
+    func startCamera() {
+        camera.onFrame = { [weak self] buffer in
+            self?.ingestCameraFrame(buffer)
+        }
+        camera.start { [weak self] granted in
+            DispatchQueue.main.async { self?.cameraAuthorized = granted }
+        }
+        motion.start()   // device attitude feeds the star field's pointing
+    }
+
+    func stopCamera() { camera.stop() }
+
+    private func ingestCameraFrame(_ buffer: CVPixelBuffer) {
+        let input = makeInput()
+        pipeline.ingest(buffer, input: input)
+    }
+
+    // MARK: - Location
+
+    private func configureLocation() {
+        locationManager.delegate = self
+        locationManager.desiredAccuracy = kCLLocationAccuracyKilometer
+        locationManager.requestWhenInUseAuthorization()
+        locationManager.startUpdatingLocation()
+    }
+
+    // MARK: - Loops
+
+    private func startLoops() {
+        // Mission scoring at 10 Hz — plenty for taps and thresholds.
+        missionTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            self?.tickMissions()
+        }
+        missionTimer?.tolerance = 0.02
+    }
+
+    func setMode(_ newMode: AppMode) {
+        guard newMode != mode else { return }
+        mode = newMode
+
+        if newMode == .demo {
+            stopCamera()
+            motion.stop()
+            prepareDemo()
+            startDemoLoop()
+        } else {
+            stopDemoLoop()
+            motion.start()
+            startCamera()
+        }
+    }
+
+    // MARK: - Demo mode
+
+    private func prepareDemo() {
+        guard demoBuffer == nil else { return }
+        // Load the bundled still photo (placeholder art) into a pixel buffer.
+        let names = ["DemoPhoto", "DemoPhoto.jpg"]
+        var image: CGImage?
+        for name in names {
+            if let url = Bundle.main.url(forResource: name, withExtension: nil) ?? {
+                let noExt = name.replacingOccurrences(of: ".jpg", with: "")
+                return Bundle.main.url(forResource: noExt, withExtension: "jpg")
+            }() {
+                let src = CGImageSourceCreateWithURL(url as CFURL, nil)
+                image = src.flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+                if image != nil { break }
+            }
+        }
+
+        if let cg = image {
+            let ci = CIImage(cgImage: cg)
+            demoBuffer = Pipeline.pixelBuffer(from: ci, context: CIContext())
+        }
+        // If the photo is missing entirely, pipeline renders with mask = nil;
+        // the sky engine still runs, so demo mode never dies.
+    }
+
+    private func startDemoLoop() {
+        stopDemoLoop()
+        demoTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 15.0, repeats: true) { [weak self] _ in
+            guard let self, let buf = self.demoBuffer else { return }
+            self.pipeline.ingestStill(buf, input: self.makeInput())
+        }
+        demoTimer?.tolerance = 0.03
+    }
+
+    private func stopDemoLoop() {
+        demoTimer?.invalidate()
+        demoTimer = nil
+    }
+
+    // MARK: - Input assembly
+
+    private func makeInput() -> PipelineInput {
+        let pointing = mode == .live ? motion.pointing : manual.pointing
+        return PipelineInput(
+            date: Date(),
+            latitude: locationOverride ? 37.7749 : latitude,
+            longitude: locationOverride ? -122.4194 : longitude,
+            pointing: pointing,
+            calibration: calibration,
+            darkness: darkness,
+            fieldOfView: camera.fieldOfView,
+            highlights: makeHighlights()
+        )
+    }
+
+    private func makeHighlights() -> SkyHighlights {
+        var h = SkyHighlights()
+        if missions.isActiveTrace,
+           let mission = missionListTrace(missions.active) {
+            h.traceSequence = StarCatalogue.resolvedTrace(mission)
+            h.traceFound = missions.currentTraceFound
+        }
+        if case .findObject(let obj) = missions.active.kind, !missions.celebrated {
+            h.target = targetFor(obj)
+        }
+        return h
+    }
+
+    private func missionListTrace(_ m: Mission) -> Constellation? {
+        guard case .traceConstellation(let id) = m.kind else { return nil }
+        return StarCatalogue.constellations.first { $0.id == id }
+    }
+
+    private func targetFor(_ obj: MissionKind.ObjectKind) -> (ra: Double, dec: Double, label: String)? {
+        let date = Date()
+        switch obj {
+        case .moon:
+            let m = Ephemeris.moon(date: date)
+            return (m.ra, m.dec, "Moon")
+        case .venus:
+            let p = Ephemeris.planet(.venus, date: date)
+            return (p.ra, p.dec, "Venus")
+        case .jupiter:
+            let p = Ephemeris.planet(.jupiter, date: date)
+            return (p.ra, p.dec, "Jupiter")
+        case .brightestStar:
+            let s = StarCatalogue.stars.first!
+            return (s.ra, s.dec, s.name.isEmpty ? "Star" : s.name)
+        }
+    }
+
+    // MARK: - Mission scoring
+
+    private func tickMissions() {
+        let extent = pipeline.frame?.extent ?? CGRect(x: 0, y: 0, width: 720, height: 1280)
+        let params = SkyRenderParams(
+            date: Date(),
+            latitude: locationOverride ? 37.7749 : latitude,
+            longitude: locationOverride ? -122.4194 : longitude,
+            pointing: mode == .live ? motion.pointing : manual.pointing,
+            calibration: calibration,
+            darkness: darkness,
+            fieldOfView: camera.fieldOfView,
+            extent: extent
+        )
+        let proj = params.projection()
+
+        var ctx = MissionContext(
+            darkness: darkness,
+            skyVisible: pipeline.frame != nil,
+            moonDragDistance: moonDragAccumulated,
+            tapPoint: pendingTap,
+            viewSize: extent.size
+        )
+        pendingTap = nil
+
+        // Screen positions of mission objects (view = buffer coords here;
+        // the SwiftUI overlay converts to its own space on hit-test).
+        if let t = targetFor(.moon), let p = project(ra: t.ra, dec: t.dec, params: params, proj: proj) {
+            ctx.objectPositions[.moon] = p
+        }
+        if let t = targetFor(.venus), let p = project(ra: t.ra, dec: t.dec, params: params, proj: proj) {
+            ctx.objectPositions[.venus] = p
+        }
+        if let t = targetFor(.jupiter), let p = project(ra: t.ra, dec: t.dec, params: params, proj: proj) {
+            ctx.objectPositions[.jupiter] = p
+        }
+        if let t = targetFor(.brightestStar), let p = project(ra: t.ra, dec: t.dec, params: params, proj: proj) {
+            ctx.objectPositions[.brightestStar] = p
+        }
+
+        // Trace positions in order
+        if missions.isActiveTrace, let con = missionListTrace(missions.active) {
+            for star in StarCatalogue.resolvedTrace(con) {
+                if let p = project(ra: star.ra, dec: star.dec, params: params, proj: proj) {
+                    ctx.tracePositions.append(p)
+                } else {
+                    ctx.tracePositions.append(CGPoint(x: -9999, y: -9999)) // offscreen: un-tappable
+                }
+            }
+        }
+
+        missions.tick(ctx)
+    }
+
+    private func project(ra: Double, dec: Double, params: SkyRenderParams, proj: CameraProjection) -> CGPoint? {
+        let lst = localSiderealDegrees(jd: julianDate(from: params.date), longitudeEast: params.longitude)
+        let (alt, az) = equatorialToHorizontal(raDeg: ra, decDeg: dec,
+                                               latitudeDeg: params.latitude, lstDeg: lst)
+        guard alt > 0 else { return nil }
+        let ca = cos(alt.radians)
+        let v = Vec3(x: ca * cos(az.radians), y: ca * sin(az.radians), z: sin(alt.radians))
+        guard let p = proj.project(v) else { return nil }
+        return CGPoint(x: p.x, y: p.y)
+    }
+
+    // MARK: - Gestures (called from the SwiftUI overlay)
+
+    func dragChanged(translation: CGSize, viewSize: CGSize) {
+        let dx = translation.width - lastDragTranslation.width
+        let dy = translation.height - lastDragTranslation.height
+        lastDragTranslation = translation
+
+        if mode == .live {
+            // Moon-drag calibration: horizontal = yaw, vertical = pitch.
+            calibration.yaw += Double(dx) * 0.12
+            calibration.pitch = min(max(calibration.pitch - Double(dy) * 0.12, -60), 60)
+            moonDragAccumulated += Double(abs(dx) + abs(dy))
+        } else {
+            manual.drag(dx: Double(dx), dy: Double(dy))
+            moonDragAccumulated += Double(abs(dx) + abs(dy))
+        }
+    }
+
+    func dragEnded() {
+        lastDragTranslation = .zero
+    }
+
+    func tap(at viewPoint: CGPoint, viewSize: CGSize) {
+        // The view stretches the frame to fill (non-uniform scale), so the
+        // inverse is a simple proportional map view → buffer coords.
+        guard let extent = pipeline.frame?.extent else { return }
+        pendingTap = CGPoint(x: viewPoint.x * extent.width / max(1, viewSize.width),
+                             y: viewPoint.y * extent.height / max(1, viewSize.height))
+    }
+}
+
+// MARK: - CLLocationManagerDelegate
+
+extension AppModel: CLLocationManagerDelegate {
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let loc = locations.last, !locationOverride else { return }
+        latitude = loc.coordinate.latitude
+        longitude = loc.coordinate.longitude
+        if !locationKnown {
+            locationKnown = true
+            locationManager.stopUpdatingLocation()   // one good fix is enough
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        // No fix (simulator, denied): keep the fallback city — app still works.
+    }
+}
