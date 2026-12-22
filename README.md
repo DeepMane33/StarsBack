@@ -1,0 +1,101 @@
+# SkySwap 🌌
+
+**Point your phone at the sky — get the night sky back.**
+
+SkySwap is an iPhone app for the Swift Kid Student Challenge: a live camera
+view where on-device Core ML finds the *sky* (not the buildings, not you),
+and a real, astronomically-accurate night sky is composited in its place —
+stars placed by GPS time and orientation, the Moon with its real phase,
+planets computed live, and a soft Milky Way along the galactic equator.
+
+Everything runs **fully offline**. Nothing leaves the device.
+
+---
+
+## What's inside
+
+| Feature | How it works |
+|---|---|
+| Sky replacement | `SkySegSmall.mlpackage` (MIT) via Vision → per-frame mask → `CIBlendWithMask` |
+| Real star field | 1,100+ stars from the HYG database (mag ≤ 4.5 + named), magnitude-faithful sizes & glow |
+| Orientation | Core Motion attitude → alt/az/roll → pinhole projection into camera pixels |
+| Moon & planets | Low-precision orbital mechanics computed live (no files, no network) |
+| Moon phase | Real terminator geometry drawn every frame |
+| Moonlight | Bright Moon lifts the sky background → faint stars fade out |
+| Milky Way | Procedural band along the real galactic equator |
+| Light pollution slider | City glow → pristine dark, affects sky colour *and* the faint-star limit |
+| Moon-drag calibration | Drag the drawn Moon to teach the app your yaw/pitch offset |
+| Missions | 5-step guided experience (~3 minutes) with badges and astronomy facts |
+| Demo mode | Full engine over a still photo with drag-to-look — works with no camera (Simulator!) |
+
+## Project layout
+
+```
+SkySwap/
+├── App/                        # all Swift sources
+│   ├── SkySwapApp.swift        # @main entry
+│   ├── Theme.swift             # dark-purple glass design system
+│   ├── ContentView.swift       # UI: chrome, missions, sheets, celebration
+│   ├── AppModel.swift          # state: modes, location, gestures, wiring
+│   ├── CameraFeed.swift        # AVFoundation capture (720p, drop-late-frames)
+│   ├── SkySegmenter.swift      # Vision + Core ML masking (drop-if-busy, smoothing)
+│   ├── Pipeline.swift          # compositing: camera × mask × sky
+│   ├── RenderView.swift        # MTKView display + touch routing
+│   ├── SkyRenderer.swift       # stars, Moon, Milky Way, planets, markers
+│   ├── Astronomy.swift         # sidereal time, alt/az, projection maths
+│   ├── Ephemeris.swift         # Sun/Moon/planet positions
+│   ├── Orientation.swift       # Core Motion pointing + manual demo pointing
+│   ├── StarCatalogue.swift     # name lookup + constellation patterns
+│   ├── StarCatalogueData.swift # GENERATED from HYG (CC BY-SA 4.0)
+│   ├── Missions.swift          # mission engine, badges, tips
+│   └── Licences.swift          # in-app credits ledger
+├── Resources/
+│   ├── SkySegSmall.mlpackage   # MIT sky segmentation model
+│   └── DemoPhoto.jpg           # placeholder art for demo mode
+├── LICENCES.md                 # full third-party licence texts
+└── README.md
+```
+
+## Building the `.swiftpm` (on your Mac)
+
+1. Open **Swift Playgrounds 4.6+** (or Xcode 26) → **New → App Playground**.
+2. Delete the template's files **except** keep nothing — we replace them all.
+3. Drag the contents of `App/` into the playground's `App` folder
+   (keep `SkySwapApp.swift` as the only `@main`).
+4. Drag `Resources/SkySegSmall.mlpackage` and `Resources/DemoPhoto.jpg`
+   into the playground root so they land in the bundle.
+   *(If Xcode complains about `.mlpackage` in a playground, rename the
+   folder to `SkySegSmall.mlmodelc` after a local build, or add the
+   mlpackage via the target's resources — see Troubleshooting.)*
+5. **Product → Run** on your iPhone (camera needs a real device).
+6. **File → Export As…** → choose **App Playground** → zip → upload.
+
+Simulator / no camera? Just tap **DEMO** — the full sky engine runs over
+the bundled photo with drag-to-look.
+
+## Testing checklist (when you get the Mac)
+
+- [ ] First launch: camera permission prompt appears; deny → demo fallback card
+- [ ] Stars appear over the sky, **not** over buildings/trees
+- [ ] Mask edge doesn't flicker badly (temporal smoothing on)
+- [ ] Dragging horizontally rotates the star field east/west (calibration)
+- [ ] Tap the reticle'd Moon → mission completes
+- [ ] Slider to the right → more stars, Milky Way fades in
+- [ ] Full Moon night → faint stars visibly dimmer
+- [ ] DEMO mode works in Simulator with drag-to-look
+- [ ] Credits screen lists every licence; `LICENCES.md` matches
+
+### Known test points (from the build notes)
+
+- **Mask polarity**: if the *ground* gets replaced instead of the sky,
+  invert the mask in `SkySegmenter` (`1 − value`).
+- **Vision scaling**: `.scaleFill` + exact inverse stretch — if stars sit
+  slightly off, check `SkySegmenter.scale(_:to:)`.
+- **Portrait buffers**: rotation is fixed once in `CameraFeed`; if the view
+  appears rotated on device, fix it there only.
+
+## Licences
+
+See [LICENCES.md](LICENCES.md) — model MIT, star data CC BY-SA 4.0
+(attributed), everything else original or Apple SDK. Fully offline, no
+analytics, no network calls.
