@@ -424,8 +424,7 @@ final class AppModel: NSObject, ObservableObject {
         let ca = cos(alt.radians)
         let v = Vec3(x: ca * cos(az.radians), y: ca * sin(az.radians), z: sin(alt.radians))
         guard let p = params.projection().project(v) else { return nil }
-        return CGPoint(x: p.x * viewSize.width / max(1, extent.width),
-                       y: p.y * viewSize.height / max(1, extent.height))
+        return bufferToView(CGPoint(x: p.x, y: p.y), viewSize: viewSize, extent: extent)
     }
 
     /// One Newton step toward moving the drawn Moon by (errorX, errorY) view
@@ -459,11 +458,32 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     func tap(at viewPoint: CGPoint, viewSize: CGSize) {
-        // The view stretches the frame to fill (non-uniform scale), so the
-        // inverse is a simple proportional map view → buffer coords.
+        // Aspect-fill inverse: uniform scale, centred, overflow cropped —
+        // the exact inverse of how RenderView fits the frame to the view.
         guard let extent = pipeline.frame?.extent else { return }
-        pendingTap = CGPoint(x: viewPoint.x * extent.width / max(1, viewSize.width),
-                             y: viewPoint.y * extent.height / max(1, viewSize.height))
+        pendingTap = viewToBuffer(viewPoint, viewSize: viewSize, extent: extent)
+    }
+
+    /// View points → buffer coords (aspect-fill inverse).
+    private func viewToBuffer(_ p: CGPoint, viewSize: CGSize, extent: CGRect) -> CGPoint {
+        let s = fitScale(viewSize, extent)
+        let tx = (viewSize.width - extent.width * s) / 2
+        let ty = (viewSize.height - extent.height * s) / 2
+        return CGPoint(x: (p.x - tx) / s, y: (p.y - ty) / s)
+    }
+
+    /// Buffer coords → view points (RenderView's aspect-fill fit).
+    private func bufferToView(_ p: CGPoint, viewSize: CGSize, extent: CGRect) -> CGPoint {
+        let s = fitScale(viewSize, extent)
+        let tx = (viewSize.width - extent.width * s) / 2
+        let ty = (viewSize.height - extent.height * s) / 2
+        return CGPoint(x: p.x * s + tx, y: p.y * s + ty)
+    }
+
+    /// Uniform cover-scale: the larger of the two axis scales.
+    private func fitScale(_ viewSize: CGSize, _ extent: CGRect) -> CGFloat {
+        max(viewSize.width / max(1, extent.width),
+            viewSize.height / max(1, extent.height))
     }
 }
 

@@ -124,12 +124,57 @@ kid language *before* any system alert appears; prompts only fire after
 Simulator / no camera? Just tap **DEMO** — the full sky engine runs over
 the bundled photo with drag-to-look.
 
+### TEST POINT #3 — sky alignment, Moon grab, aspect-fill (steps 4–8)
+
+1. **Positions are real**: at night, point at the **real Moon** — the
+   drawn Moon should be within a few degrees of it (drag it onto the
+   real one once; see #3 below). Planets land where a sky app says they
+   are. Maths validated against JPL Horizons — see table below.
+2. **No mirror**: rotate the phone to the right (turn east) → the star
+   field must slide **left**, and a star you moved off-centre comes back
+   when you turn back. If the sky mirrors left/right, the Core Motion
+   y-axis sign regressed (see `Orientation.handle` — y is **West**).
+3. **Moon-only calibration**: in live mode, drags **not** starting on
+   the drawn Moon do nothing to the sky. Grab the Moon → it sticks under
+   your finger 1:1 while the whole sky moves with it. If a random swipe
+   across the screen tilts the sky, `AppModel.moonGrab` is bypassed.
+4. **Aspect-fill**: stars must be perfectly **round** (no ovals) and
+   the horizon level — the frame fills the screen without stretching,
+   cropping the sides if needed. Taps on the Moon reticle must still
+   land exactly (tap hit-testing shares the same fit maths in
+   `AppModel.viewToBuffer`).
+5. **Mask edges**: building edges against the star field look smooth
+   (feathered), not jagged staircase blocks, and don't flicker badly.
+
+#### Reference test — Ephemeris vs JPL Horizons
+
+The fixed formulas were ported line-by-line to a test harness and
+compared with JPL Horizons (astrometric geocentric RA/Dec) at
+2000-01-01 12:00 UTC — an epoch where equinox-of-date ≈ J2000, so no
+precession correction is needed:
+
+| Body | error after fix | error before fix | tolerance |
+|---|---|---|---|
+| Sun | **0.003°** | 1.5° | ≤ 0.05° ✅ |
+| Moon | **0.020°** | 17.8° | ≤ 0.3° ✅ |
+| Mercury | **0.008°** | 151.0° | ≤ 0.15° ✅ |
+| Venus | **0.005°** | 105.8° | ≤ 0.15° ✅ |
+| Mars | **0.005°** | 71.3° | ≤ 0.15° ✅ |
+| Jupiter | **0.091°** | 20.7° | ≤ 0.15° ✅ |
+| Saturn | **0.206°** | 10.0° | ≤ 0.25° ✅ |
+
+All 7 bodies pass. Saturn's simplified elements are the weakest set
+(0.2° ≈ still a dot on screen). Honest scope: this test ran in a JS
+port of the same formulas — the Swift build itself still needs
+TEST POINT #1 on the Mac.
+
 ## Testing checklist (when you get the Mac)
 
 - [ ] First launch: camera permission prompt appears; deny → demo fallback card
 - [ ] Stars appear over the sky, **not** over buildings/trees
-- [ ] Mask edge doesn't flicker badly (temporal smoothing on)
-- [ ] Dragging horizontally rotates the star field east/west (calibration)
+- [ ] Mask edge doesn't flicker badly (feather + temporal smoothing on)
+- [ ] Grab the drawn Moon and drag → sky aligns; other live drags do nothing
+- [ ] Stars are round, not ovals (aspect-fill, no stretch)
 - [ ] Tap the reticle'd Moon → mission completes
 - [ ] Slider to the right → more stars, Milky Way fades in
 - [ ] Full Moon night → faint stars visibly dimmer

@@ -72,10 +72,17 @@ final class SkyMTKView: MTKView {
             return
         }
 
-        // CIImage is in buffer pixel coords; scale to drawable size.
+        // CIImage is in buffer pixel coords; fit it to the drawable with
+        // UNIFORM scale, centred (aspect-FILL): cover the drawable and crop
+        // the overflow. The old non-uniform scale stretched the frame —
+        // round stars became ovals and the horizon tilted.
         let scaleX = drawableSize.width / max(1, image.extent.width)
         let scaleY = drawableSize.height / max(1, image.extent.height)
-        let scaled = image.transformed(by: CGAffineTransform(scaleX: scaleX, y: scaleY))
+        let scale = max(scaleX, scaleY)
+        let tx = (drawableSize.width - image.extent.width * scale) / 2
+        let ty = (drawableSize.height - image.extent.height * scale) / 2
+        let fit = CGAffineTransform(translationX: tx, y: ty).scaledBy(x: scale, y: scale)
+        let scaled = image.transformed(by: fit)
 
         ciContext.render(scaled,
                          to: drawable.texture,
