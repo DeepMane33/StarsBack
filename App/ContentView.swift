@@ -52,7 +52,7 @@ struct ContentView: View {
         }
         .preferredColorScheme(.dark)
         .onAppear {
-            if model.mode == .live { model.startCamera() }
+            model.startOnAppear()
         }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
@@ -235,6 +235,15 @@ struct ContentView: View {
 
     @ViewBuilder
     private var overlays: some View {
+        // First-run permission primer (blocks everything until answered)
+        if model.showPrimer {
+            PermissionPrimerView(
+                onAccept: { model.primerAccepted() },
+                onSkip: { model.primerSkipped() }
+            )
+            .zIndex(20)
+        }
+
         // Mission celebration
         if let done = model.missions.justCompleted, model.missions.celebrated {
             celebration(for: done)

@@ -28,6 +28,8 @@ final class AppModel: NSObject, ObservableObject {
     @Published var modelError: String? = nil
     @Published var locationKnown = false
     @Published var showCalibrationHint = false
+    /// True until the user has seen (and answered) the permission primer.
+    @Published var showPrimer: Bool = !UserDefaults.standard.bool(forKey: "skyswap.primed.v1")
 
     // MARK: - Engines
 
@@ -79,13 +81,43 @@ final class AppModel: NSObject, ObservableObject {
         modelReady = loaded != nil
         modelError = errText
 
-        configureLocation()
+        // NOTE: nothing permission-related happens here. The system prompts
+        // must only appear AFTER the primer screen (see PermissionPrimerView),
+        // so the user always knows why they're being asked.
         startLoops()
 
         // Forward mission-engine changes so SwiftUI re-renders the card.
         missions.objectWillChange
             .sink { [weak self] in self?.objectWillChange.send() }
             .store(in: &cancellables)
+    }
+
+    // MARK: - Permission flow
+
+    /// Called from ContentView.onAppear. Returning users (already primed)
+    /// go straight in; first-time users see the primer instead.
+    func startOnAppear() {
+        if showPrimer { return }          // primer will trigger startLive()
+        startLive()
+    }
+
+    /// User tapped "Allow & start" — now it's safe to hit the system prompts.
+    func primerAccepted() {
+        UserDefaults.standard.set(true, forKey: "skyswap.primed.v1")
+        showPrimer = false
+        startLive()
+    }
+
+    /// User chose demo mode — no camera, no location, no motion needed.
+    func primerSkipped() {
+        UserDefaults.standard.set(true, forKey: "skyswap.primed.v1")
+        showPrimer = false
+        setMode(.demo)
+    }
+
+    private func startLive() {
+        configureLocation()
+        startCamera()
     }
 
     // MARK: - Camera

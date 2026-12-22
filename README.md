@@ -32,8 +32,10 @@ Everything runs **fully offline**. Nothing leaves the device.
 
 ```
 SkySwap/
+├── Package.swift              # app playground manifest (makes it buildable)
 ├── App/                        # all Swift sources
 │   ├── SkySwapApp.swift        # @main entry
+│   ├── PermissionPrimerView.swift # explains permissions before prompts
 │   ├── Theme.swift             # dark-purple glass design system
 │   ├── ContentView.swift       # UI: chrome, missions, sheets, celebration
 │   ├── AppModel.swift          # state: modes, location, gestures, wiring
@@ -58,17 +60,50 @@ SkySwap/
 
 ## Building the `.swiftpm` (on your Mac)
 
-1. Open **Swift Playgrounds 4.6+** (or Xcode 26) → **New → App Playground**.
-2. Delete the template's files **except** keep nothing — we replace them all.
-3. Drag the contents of `App/` into the playground's `App` folder
-   (keep `SkySwapApp.swift` as the only `@main`).
-4. Drag `Resources/SkySegSmall.mlpackage` and `Resources/DemoPhoto.jpg`
-   into the playground root so they land in the bundle.
-   *(If Xcode complains about `.mlpackage` in a playground, rename the
-   folder to `SkySegSmall.mlmodelc` after a local build, or add the
-   mlpackage via the target's resources — see Troubleshooting.)*
-5. **Product → Run** on your iPhone (camera needs a real device).
-6. **File → Export As…** → choose **App Playground** → zip → upload.
+The repo **is** the app playground package (`Package.swift` at the root,
+sources in `App/`, assets in `Resources/`).
+
+1. Open the folder in **Swift Playgrounds 4.6+** (or Xcode 26) — it opens
+   as an app playground named **SkySwap**.
+2. **Add the permission capabilities** (see next section) — required
+   before running on a device.
+3. Select your **iPhone** as the run destination and **Run**.
+   (Camera needs a real device; Simulator/indoor → tap **DEMO**.)
+4. **File → Export As… → App Playground** → zip → upload.
+
+### Capabilities & permission text
+
+The app asks for three capabilities. Add them and paste these exact
+purpose strings:
+
+| Capability | Purpose string |
+|---|---|
+| **Camera** | `SkySwap uses the camera to find the sky in your view so only the sky gets replaced.` |
+| **Core Location When in Use** | `SkySwap uses your location once to place the stars and Moon exactly where they are in your sky.` |
+| **Core Motion** | `SkySwap uses motion sensors to know which direction you are pointing.` |
+
+- **Swift Playgrounds:** sidebar → **App Settings → Capabilities → Add (＋)**
+  (Apple's documented flow; each capability has a default string, but add
+  ours for clarity and for distribution).
+- **Xcode:** select the package → **Signing & Capabilities** → add the
+  same three capabilities and their purpose strings.
+
+The in-app primer screen (`PermissionPrimerView`) explains all three in
+kid language *before* any system alert appears; prompts only fire after
+**Allow & start**.
+
+### TEST POINT #1 — build & permissions (do this first on the Mac)
+
+1. Open the folder → confirm Swift Playgrounds/Xcode shows the SkySwap
+   app target and compiles with **no errors**.
+2. If the package complains about `Resources/` paths, the fallback is to
+   move `Resources/` inside `App/` and update the two `.copy(...)` lines
+   in `Package.swift` (tell me — I'll do it).
+3. Run on iPhone → primer appears → tap **Allow & start** →
+   - camera alert shows **our** Camera purpose string,
+   - location alert shows **our** Location purpose string,
+   - no alert crashes the app (missing-key crash = capabilities not added).
+4. Tap **Explore in demo mode** instead → no alerts at all, demo runs.
 
 Simulator / no camera? Just tap **DEMO** — the full sky engine runs over
 the bundled photo with drag-to-look.
