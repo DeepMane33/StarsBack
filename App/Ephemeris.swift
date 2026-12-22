@@ -1,6 +1,6 @@
 //
 //  Ephemeris.swift
-//  SkySwap — where the Moon, Sun and planets are, right now.
+//  StarsBack — where the Moon, Sun and planets are, right now.
 //
 //  Classic low-precision method: mean orbital elements (rates per day
 //  since J2000) → Kepler's equation → heliocentric coordinates →

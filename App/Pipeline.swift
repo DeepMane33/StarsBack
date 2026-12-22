@@ -1,6 +1,6 @@
 //
 //  Pipeline.swift
-//  SkySwap — per-frame compositing: camera + mask + rendered sky.
+//  StarsBack — per-frame compositing: camera + mask + rendered sky.
 //
 //  The chain for every frame:
 //     camera buffer ──► segmenter ──► mask (sky = white)

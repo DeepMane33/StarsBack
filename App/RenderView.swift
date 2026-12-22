@@ -1,6 +1,6 @@
 //
 //  RenderView.swift
-//  SkySwap — draws the composited frame to screen and handles touch.
+//  StarsBack — draws the composited frame to screen and handles touch.
 //
 //  Touch does two different jobs depending on mode:
 //   • LIVE: dragging near the drawn Moon = calibration (yaw/pitch offsets)

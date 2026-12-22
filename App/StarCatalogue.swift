@@ -1,6 +1,6 @@
 //
 //  StarCatalogue.swift
-//  SkySwap — bright-star access + constellation patterns for tracing.
+//  StarsBack — bright-star access + constellation patterns for tracing.
 //
 //  The raw data (StarCatalogueData.swift, generated from the HYG database)
 //  meets the app here: name lookup and constellation line patterns.

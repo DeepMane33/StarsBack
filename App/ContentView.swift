@@ -1,6 +1,6 @@
 //
 //  ContentView.swift
-//  SkySwap — the whole interface: sky canvas + glass overlays.
+//  StarsBack — the whole interface: sky canvas + glass overlays.
 //
 //  Layer order (bottom → top):
 //     1. SkyView (MTKView, live composited frames)
@@ -96,7 +96,7 @@ struct ContentView: View {
                 Image(systemName: "sparkles")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.gold)
-                Text("SkySwap")
+                Text("StarsBack")
                     .font(.system(.subheadline, design: .rounded).weight(.bold))
                     .foregroundStyle(Theme.textPrimary)
             }
@@ -256,7 +256,7 @@ struct ContentView: View {
         if model.mode == .live, model.cameraAuthorized == false {
             stateCard(icon: "camera.fill",
                       title: "Camera access needed",
-                      message: "SkySwap needs the camera to find the sky in your view. You can explore everything in Demo mode instead.",
+                      message: "StarsBack needs the camera to find the sky in your view. You can explore everything in Demo mode instead.",
                       buttonTitle: "Continue in Demo Mode") {
                 model.setMode(.demo)
             }

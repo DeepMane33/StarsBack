@@ -1,6 +1,6 @@
 //
 //  PermissionPrimerView.swift
-//  SkySwap — explains WHY we need camera / location / motion in kid
+//  StarsBack — explains WHY we need camera / location / motion in kid
 //  language BEFORE the system alerts appear.
 //
 //  Apple's guidance: ask when the person first tries to use the feature,
@@ -29,7 +29,7 @@ struct PermissionPrimerView: View {
                     Text("Before we start")
                         .font(.system(.title2, design: .rounded).weight(.bold))
                         .foregroundStyle(Theme.textPrimary)
-                    Text("SkySwap needs three things from your phone.\nNothing ever leaves the device.")
+                    Text("StarsBack needs three things from your phone.\nNothing ever leaves the device.")
                         .font(.system(.caption, design: .rounded))
                         .foregroundStyle(Theme.textSecondary)
                         .multilineTextAlignment(.center)

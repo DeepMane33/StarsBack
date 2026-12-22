@@ -1,6 +1,6 @@
 //
 //  SkyRenderer.swift
-//  SkySwap — paints the entire sky into a bitmap: background glow,
+//  StarsBack — paints the entire sky into a bitmap: background glow,
 //  Milky Way, stars (magnitude-faithful), Moon (real phase), planets,
 //  and mission markers. The masked-in "replacement sky".
 //

@@ -1,6 +1,6 @@
 //
 //  AppModel.swift
-//  SkySwap — the app's brain: modes, location, wiring, mission scoring.
+//  StarsBack — the app's brain: modes, location, wiring, mission scoring.
 //
 //  Owns:
 //   • camera feed + Core Location (offline after first fix; graceful fallback)
@@ -29,7 +29,7 @@ final class AppModel: NSObject, ObservableObject {
     @Published var locationKnown = false
     @Published var showCalibrationHint = false
     /// True until the user has seen (and answered) the permission primer.
-    @Published var showPrimer: Bool = !UserDefaults.standard.bool(forKey: "skyswap.primed.v1")
+    @Published var showPrimer: Bool = !UserDefaults.standard.bool(forKey: "starsback.primed.v1")
 
     // MARK: - Engines
 
@@ -125,14 +125,14 @@ final class AppModel: NSObject, ObservableObject {
 
     /// User tapped "Allow & start" — now it's safe to hit the system prompts.
     func primerAccepted() {
-        UserDefaults.standard.set(true, forKey: "skyswap.primed.v1")
+        UserDefaults.standard.set(true, forKey: "starsback.primed.v1")
         showPrimer = false
         startLive()
     }
 
     /// User chose demo mode — no camera, no location, no motion needed.
     func primerSkipped() {
-        UserDefaults.standard.set(true, forKey: "skyswap.primed.v1")
+        UserDefaults.standard.set(true, forKey: "starsback.primed.v1")
         showPrimer = false
         setMode(.demo)
     }

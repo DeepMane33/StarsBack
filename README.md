@@ -1,8 +1,8 @@
-# SkySwap 🌌
+# StarsBack 🌌
 
 **Point your phone at the sky — get the night sky back.**
 
-SkySwap is an iPhone app for the Swift Kid Student Challenge: a live camera
+StarsBack is an iPhone app for the Swift Kid Student Challenge: a live camera
 view where on-device Core ML finds the *sky* (not the buildings, not you),
 and a real, astronomically-accurate night sky is composited in its place —
 stars placed by GPS time and orientation, the Moon with its real phase,
@@ -31,10 +31,10 @@ Everything runs **fully offline**. Nothing leaves the device.
 ## Project layout
 
 ```
-SkySwap/
+StarsBack/
 ├── Package.swift              # app playground manifest (makes it buildable)
 ├── App/                        # all Swift sources
-│   ├── SkySwapApp.swift        # @main entry
+│   ├── StarsBackApp.swift        # @main entry
 │   ├── PermissionPrimerView.swift # explains permissions before prompts
 │   ├── Theme.swift             # dark-purple glass design system
 │   ├── ContentView.swift       # UI: chrome, missions, sheets, celebration
@@ -64,7 +64,7 @@ The repo **is** the app playground package (`Package.swift` at the root,
 sources in `App/`, assets in `Resources/`).
 
 1. Open the folder in **Swift Playgrounds 4.6+** (or Xcode 26) — it opens
-   as an app playground named **SkySwap**.
+   as an app playground named **StarsBack**.
 2. Select your **iPhone** as the run destination and **Run**.
    (Camera needs a real device; Simulator/indoor → tap **DEMO**.)
 3. **File → Export As… → App Playground** → zip → upload.
@@ -78,9 +78,9 @@ hand:
 
 | Capability | Purpose string (in `Package.swift`) |
 |---|---|
-| **Camera** | `SkySwap uses the camera to find the sky in your view so only the sky gets replaced.` |
-| **Core Location When in Use** | `SkySwap uses your location once to place the stars and Moon exactly where they are in your sky.` |
-| **Core Motion** | `SkySwap uses motion sensors to know which direction you are pointing.` |
+| **Camera** | `StarsBack uses the camera to find the sky in your view so only the sky gets replaced.` |
+| **Core Location When in Use** | `StarsBack uses your location once to place the stars and Moon exactly where they are in your sky.` |
+| **Core Motion** | `StarsBack uses motion sensors to know which direction you are pointing.` |
 
 The in-app primer screen (`PermissionPrimerView`) explains all three in
 kid language *before* any system alert appears; prompts only fire after
@@ -88,7 +88,7 @@ kid language *before* any system alert appears; prompts only fire after
 
 ### TEST POINT #1 — build & permissions (do this first on the Mac)
 
-1. Open the folder → confirm Swift Playgrounds/Xcode shows the SkySwap
+1. Open the folder → confirm Swift Playgrounds/Xcode shows the StarsBack
    app target and compiles with **no errors**.
 2. If the package complains about `Resources/` paths, the fallback is to
    move `Resources/` inside `App/` and update the two `.copy(...)` lines

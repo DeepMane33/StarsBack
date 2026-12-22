@@ -1,6 +1,6 @@
 //
 //  Astronomy.swift
-//  SkySwap — the math that puts the sky in the right place.
+//  StarsBack — the math that puts the sky in the right place.
 //
 //  The chain, end to end:
 //     UTC time + longitude  →  Local Sidereal Time

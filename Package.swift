@@ -1,7 +1,7 @@
 // swift-tools-version:5.7
 //
 //  Package.swift
-//  SkySwap — App Playground manifest.
+//  StarsBack — App Playground manifest.
 //
 //  This is what makes the folder openable/buildable as an app playground
 //  in Swift Playgrounds 4.6+ and Xcode 26 (the Swift Student Challenge
@@ -16,15 +16,15 @@ import PackageDescription
 import AppleProductTypes
 
 let package = Package(
-    name: "SkySwap",
+    name: "StarsBack",
     platforms: [
         .iOS("16.0")
     ],
     products: [
         .iOSApplication(
-            name: "SkySwap",
+            name: "StarsBack",
             targets: ["AppModule"],
-            bundleIdentifier: "com.deepmane.skyswap",
+            bundleIdentifier: "com.deepmane.starsback",
             displayVersion: "1.0",
             bundleVersion: "1",
             appIcon: .placeholder(icon: .moon),
@@ -40,11 +40,11 @@ let package = Package(
             // no manual capability adding needed in Playgrounds/Xcode.
             capabilities: [
                 .camera(purposeString:
-                    "SkySwap uses the camera to find the sky in your view so only the sky gets replaced."),
+                    "StarsBack uses the camera to find the sky in your view so only the sky gets replaced."),
                 .locationWhenInUse(purposeString:
-                    "SkySwap uses your location once to place the stars and Moon exactly where they are in your sky."),
+                    "StarsBack uses your location once to place the stars and Moon exactly where they are in your sky."),
                 .motion(purposeString:
-                    "SkySwap uses motion sensors to know which direction you are pointing.")
+                    "StarsBack uses motion sensors to know which direction you are pointing.")
             ]
         )
     ],

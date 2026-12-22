@@ -1,6 +1,6 @@
 //
 //  Missions.swift
-//  SkySwap — the guided 3-minute experience: missions, badges, facts.
+//  StarsBack — the guided 3-minute experience: missions, badges, facts.
 //
 //  A mission is a small goal the sky layer highlights and the engine
 //  scores. Progress persists in UserDefaults so badges survive relaunch.
@@ -42,7 +42,7 @@ enum MissionList {
             brief: "Point at the sky. Watch the city wash fade into a real night sky.",
             badge: "sparkles",
             kind: .swapSky,
-            fact: "SkySwap replaces only the sky — buildings, trees and people stay exactly where they are."
+            fact: "StarsBack replaces only the sky — buildings, trees and people stay exactly where they are."
         ),
         Mission(
             id: "moon",
@@ -82,7 +82,7 @@ enum MissionList {
 // MARK: - Persisted progress
 
 final class ProgressStore {
-    private let key = "skyswap.progress.v1"
+    private let key = "starsback.progress.v1"
     private(set) var completed: Set<String>
 
     init() {

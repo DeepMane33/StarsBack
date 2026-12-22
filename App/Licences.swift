@@ -1,6 +1,6 @@
 //
 //  Licences.swift
-//  SkySwap — the in-app licence ledger (shown in Credits).
+//  StarsBack — the in-app licence ledger (shown in Credits).
 //
 //  Rule for this project: EVERY third-party item appears here and in
 //  LICENCES.md (which carries the full licence texts).

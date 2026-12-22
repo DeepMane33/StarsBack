@@ -1,6 +1,6 @@
 //
-//  SkySwapApp.swift
-//  SkySwap — app entry point.
+//  StarsBackApp.swift
+//  StarsBack — app entry point.
 //
 //  If you created an Xcode "App Playground" template, delete the template's
 //  @main file and keep this one (there must be exactly one @main).
@@ -9,7 +9,7 @@
 import SwiftUI
 
 @main
-struct SkySwapApp: App {
+struct StarsBackApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()

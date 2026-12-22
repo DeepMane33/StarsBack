@@ -1,4 +1,4 @@
-# LICENCES — SkySwap
+# LICENCES — StarsBack
 
 Every third-party item used by this project is listed here with its full
 licence text or an authoritative link. The in-app Credits screen shows a
@@ -98,6 +98,6 @@ SF Symbols icons are used under Apple's SF Symbols licence (app UI use).
 
 ### Privacy note
 
-SkySwap is fully offline: camera frames, location and sensor data are
+StarsBack is fully offline: camera frames, location and sensor data are
 processed on-device only. Nothing is transmitted; no analytics; no network
 access at runtime.

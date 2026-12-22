@@ -1,6 +1,6 @@
 //
 //  Orientation.swift
-//  SkySwap — "where is the phone pointing?" in two interchangeable ways.
+//  StarsBack — "where is the phone pointing?" in two interchangeable ways.
 //
 //  LIVE mode  → MotionPointing: Core Motion attitude (gravity + compass).
 //               We chose Core Motion over ARKit deliberately: no extra

@@ -1,6 +1,6 @@
 //
 //  CameraFeed.swift
-//  SkySwap — live camera capture.
+//  StarsBack — live camera capture.
 //
 //  Teaches: permissions, AVCaptureSession configuration, and the golden
 //  rule of real-time video — "drop late frames" so latency never grows.

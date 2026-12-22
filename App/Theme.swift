@@ -1,6 +1,6 @@
 //
 //  Theme.swift
-//  SkySwap — design tokens & the glass / skeuomorphic building blocks.
+//  StarsBack — design tokens & the glass / skeuomorphic building blocks.
 //
 //  Palette rule: deep purple-blacks only. No neon, no pure #FFF.
 //  Everything "physical" (buttons, slider knobs) gets a soft bevel:

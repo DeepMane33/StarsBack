@@ -1,6 +1,6 @@
 //
 //  SkySegmenter.swift
-//  SkySwap — on-device sky masking with the SkySegSmall Core ML model.
+//  StarsBack — on-device sky masking with the SkySegSmall Core ML model.
 //
 //  Teaches:
 //   • Vision framework request lifecycle
