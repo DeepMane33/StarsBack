@@ -483,7 +483,7 @@ struct CreditsSheet: View {
                                     .font(.system(.caption2, design: .rounded))
                                     .foregroundStyle(Theme.textSecondary)
                                     .fixedSize(horizontal: false, vertical: true)
-                                if let url = URL(string: entry.url) {
+                                if !entry.url.isEmpty, let url = URL(string: entry.url) {
                                     Link(destination: url) {
                                         Text(entry.url)
                                             .font(.system(.caption2, design: .rounded))

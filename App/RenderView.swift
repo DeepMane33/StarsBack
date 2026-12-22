@@ -36,7 +36,7 @@ final class SkyMTKView: MTKView {
     }
 
     @available(*, unavailable)
-    required init(coder: NSCoder) { fatalError("not used") }
+    required init?(coder: NSCoder) { fatalError("not used") }
 
     private func configure() {
         guard let device else { return }
@@ -48,14 +48,13 @@ final class SkyMTKView: MTKView {
         preferredFramesPerSecond = 60
         backgroundColor = UIColor(Theme.ink)
         contentMode = .scaleAspectFill
-
-        let pinch = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
-        addGestureRecognizer(pinch)
+        // MTKView's render loop calls the DELEGATE, not UIView.draw(_:).
+        delegate = self
     }
 
-    // MARK: - Drawing
+    // MARK: - Drawing (MTKViewDelegate)
 
-    override func draw(_ rect: CGRect) {
+    fileprivate func renderFrame() {
         guard let pipeline,
               let drawable = currentDrawable,
               let queue = commandQueue,
@@ -90,14 +89,10 @@ final class SkyMTKView: MTKView {
         commandBuffer.commit()
     }
 
-    // MARK: - Gestures
+    // MARK: - Gestures (handled by the SwiftUI overlay above us)
 
-    @objc private func handlePinch(_ g: UIPinchGestureRecognizer) {
-        // Reserved: pinch could later adjust star density / FOV zoom.
-    }
-
-    /// Touch routing is done by the SwiftUI overlay above us so that
-    /// buttons and panels keep priority; these helpers are called from it.
+    /// Touch routing is done by the SwiftUI overlay so that buttons and
+    /// panels keep priority; these helpers exist for that overlay.
     func dragMoved(location: CGPoint, translation: CGSize) {
         if mode == .live && moonDragEnabled {
             onMoonDrag?(Double(translation.width), Double(translation.height))
@@ -108,6 +103,18 @@ final class SkyMTKView: MTKView {
 
     func tap(at point: CGPoint) {
         onTap?(point, bounds.size)
+    }
+}
+
+// MARK: - MTKViewDelegate (this is what actually drives rendering)
+
+extension SkyMTKView: MTKViewDelegate {
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {
+        // Nothing to do: we scale the CIImage to the drawable each frame.
+    }
+
+    func draw(in view: MTKView) {
+        renderFrame()
     }
 }
 

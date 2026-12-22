@@ -103,27 +103,33 @@ enum Ephemeris {
         let dm = (lsDeg - sunLon).radians              // D = mean elongation
         let f = (w + m).radians                        // F = argument of latitude (Lm − N)
 
-        lon += -1.274 * sin(mm - 2 * dm).degrees
-             + 0.658 * sin(2 * dm).degrees
-             - 0.186 * sin(ms).degrees
-             - 0.059 * sin(2 * mm - 2 * dm).degrees
-             - 0.057 * sin(mm - 2 * dm + ms).degrees
-             + 0.053 * sin(mm + 2 * dm).degrees
-             + 0.046 * sin(2 * dm - ms).degrees
-             + 0.041 * sin(mm - ms).degrees
-             - 0.035 * sin(dm).degrees
-             - 0.031 * sin(mm + ms).degrees
-             - 0.015 * sin(2 * f - 2 * dm).degrees
-             + 0.011 * sin(mm - 4 * dm).degrees
+        lon += (
+            -1.274 * sin(mm - 2 * dm)
+            + 0.658 * sin(2 * dm)
+            - 0.186 * sin(ms)
+            - 0.059 * sin(2 * mm - 2 * dm)
+            - 0.057 * sin(mm - 2 * dm + ms)
+            + 0.053 * sin(mm + 2 * dm)
+            + 0.046 * sin(2 * dm - ms)
+            + 0.041 * sin(mm - ms)
+            - 0.035 * sin(dm)
+            - 0.031 * sin(mm + ms)
+            - 0.015 * sin(2 * f - 2 * dm)
+            + 0.011 * sin(mm - 4 * dm)
+        )
 
-        lat += -0.173 * sin(f - 2 * dm).degrees
-             - 0.055 * sin(mm - f - 2 * dm).degrees
-             - 0.046 * sin(mm + f - 2 * dm).degrees
-             + 0.033 * sin(f + 2 * dm).degrees
-             + 0.017 * sin(2 * mm + f).degrees
+        lat += (
+            -0.173 * sin(f - 2 * dm)
+            - 0.055 * sin(mm - f - 2 * dm)
+            - 0.046 * sin(mm + f - 2 * dm)
+            + 0.033 * sin(f + 2 * dm)
+            + 0.017 * sin(2 * mm + f)
+        )
 
-        dist += -0.58 * cos(mm - 2 * dm)
-             - 0.46 * cos(2 * dm)
+        dist += (
+            -0.58 * cos(mm - 2 * dm)
+            - 0.46 * cos(2 * dm)
+        )
 
         // Ecliptic → equatorial
         let (ra, dec) = eclipticToEquatorial(lon: lon, lat: lat, d: d)

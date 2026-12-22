@@ -85,7 +85,7 @@ final class SkyRenderer {
         setHighlights(highlights)
         let full = params.extent
         guard full.width >= 4, full.height >= 4 else {
-            return CIImage(color: .clear).cropped(to: full)
+            return CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0)).cropped(to: full)
         }
 
         let scale = 0.5
@@ -114,7 +114,7 @@ final class SkyRenderer {
         drawHighlights(d)
 
         guard let image = ctx.makeImage() else {
-            return CIImage(color: .clear).cropped(to: full)
+            return CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: 0)).cropped(to: full)
         }
         return CIImage(cgImage: image)
             .transformed(by: CGAffineTransform(scaleX: 1 / scale, y: 1 / scale))
@@ -175,9 +175,11 @@ final class SkyRenderer {
             let p = g * cos(l.radians) + node * sin(l.radians)
             let ra = atan2(p.y, p.x).degrees
             let dec = asin(min(max(p.z, -1), 1)).degrees
-            let (alt, _) = equatorialToHorizontal(raDeg: ra, decDeg: dec,
-                                                  latitudeDeg: d.lat, lstDeg: d.lst)
-            if alt > -4, let pt = d.proj.project(p) {
+            let (alt, az) = equatorialToHorizontal(raDeg: ra, decDeg: dec,
+                                                   latitudeDeg: d.lat, lstDeg: d.lst)
+            // Project via alt/az (world N-E-U frame) — NOT the raw
+            // equatorial vector, which lives in a different frame.
+            if alt > -4, let pt = d.proj.project(dirFromAltAz(alt: alt, az: az)) {
                 let fade = smoothstep(-2, 12, alt)
                 d.ctx.setAlpha(0.05 * strength * fade)
                 glow(at: pt, radius: radius, color: (0.72, 0.70, 0.85), in: d.ctx)
@@ -399,8 +401,12 @@ final class SkyRenderer {
         ]
         let str = NSString(string: text)
         let size = str.size(withAttributes: attrs)
+        // NSString.draw renders into the CURRENT UIKit context — push ours
+        // so the text lands in the sky bitmap, not wherever UIKit last drew.
+        UIGraphicsPushContext(ctx)
         str.draw(at: CGPoint(x: p.x - size.width / 2, y: p.y + CGFloat(radius) + 3),
                  withAttributes: attrs)
+        UIGraphicsPopContext()
     }
 
     // MARK: - Colour mapping

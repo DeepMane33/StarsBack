@@ -138,7 +138,7 @@ final class MissionEngine: ObservableObject {
         switch active.kind {
         case .swapSky:
             if ctx.skyVisible {
-                skySeenFor += 1.0 / 60.0
+                skySeenFor += 1.0 / 10.0    // tick runs at 10 Hz
                 if skySeenFor > 1.5 { complete() }
             }
 

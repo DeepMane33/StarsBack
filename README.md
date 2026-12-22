@@ -87,6 +87,10 @@ the bundled photo with drag-to-look.
 
 ### Known test points (from the build notes)
 
+- **Swift language mode**: if Xcode reports Swift 6 strict-concurrency
+  errors (non-Sendable captures), set the playground's Swift version to
+  **Swift 5** (Build Settings → Swift Language Version). The code targets
+  Swift 5 semantics.
 - **Mask polarity**: if the *ground* gets replaced instead of the sky,
   invert the mask in `SkySegmenter` (`1 − value`).
 - **Vision scaling**: `.scaleFill` + exact inverse stretch — if stars sit

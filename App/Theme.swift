@@ -167,7 +167,7 @@ struct SkySlider: View {
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { g in
-                            let raw = (g.location.x - knobSize / 2) / travel
+                            let raw = Double((g.location.x - knobSize / 2) / travel)
                             let clamped = min(max(0, raw), 1)
                             guard abs(clamped - value) > 0.001 else { return }
                             value = clamped

@@ -17,6 +17,7 @@ import CoreImage
 import CoreVideo
 import Foundation
 import QuartzCore
+import UIKit
 
 /// Everything the pipeline needs from the app state each frame.
 struct PipelineInput {
@@ -205,14 +206,14 @@ final class Pipeline: @unchecked Sendable {
     /// Fallback mask: white above ~58% height (sky), black below (ground).
     private static func horizonMask(extent: CGRect) -> CIImage {
         guard let f = CIFilter(name: "CILinearGradient") else {
-            return CIImage(color: .black).cropped(to: extent)
+            return CIImage(color: CIColor(color: UIColor.black)).cropped(to: extent)
         }
         let cutY = extent.minY + extent.height * 0.58
         f.setValue(CIVector(x: extent.midX, y: cutY), forKey: "inputPoint0")
         f.setValue(CIVector(x: extent.midX, y: extent.minY), forKey: "inputPoint1")
         f.setValue(CIColor(red: 0, green: 0, blue: 0), forKey: "inputColor0")
         f.setValue(CIColor(red: 1, green: 1, blue: 1), forKey: "inputColor1")
-        return (f.outputImage ?? CIImage(color: .black)).cropped(to: extent)
+        return (f.outputImage ?? CIImage(color: CIColor(color: UIColor.black))).cropped(to: extent)
     }
 
     /// Convert a CIImage back to a CGImage once (for still/demo sources).
