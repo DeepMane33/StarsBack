@@ -53,15 +53,13 @@ enum Ephemeris {
     /// Geocentric Sun: (RA°, Dec°, ecliptic longitude°).
     static func sun(date: Date) -> (ra: Double, dec: Double, lon: Double) {
         let d = julianDate(from: date) - 2451545.0
-        let E = solveKepler(meanAnomaly: earthElements(d: d).m * radians(d), e: earthElements(d: d).e)
         let el = earthElements(d: d)
+        let E = solveKepler(meanAnomaly: el.m.radians, e: el.e)
         let xv = cos(E) - el.e
         let yv = sqrt(1 - el.e * el.e) * sin(E)
         let v = atan2(yv, xv).degrees
-        let r = sqrt(xv * xv + yv * yv)
         let lon = v + el.w
         let (ra, dec) = eclipticToEquatorial(lon: lon, lat: 0, d: d)
-        _ = r
         return (ra, dec, lon)
     }
 
@@ -96,12 +94,14 @@ enum Ephemeris {
         var lat = atan2(zh, sqrt(xh * xh + yh * yh)).degrees
         var dist = r
 
-        // Main perturbation terms (classic lunar theory, degrees)
+        // Main perturbation terms (classic lunar theory, degrees).
+        // D = mean elongation (Moon − Sun), F = argument of latitude.
         let ms = earthElements(d: d).m.radians        // Sun mean anomaly
         let mm = m.radians
-        let ls = (w + m).radians                      // Moon mean longitude-ish
-        let dm = (2 * (ls - (sun(date: date).lon))).radians   // mean elongation ×2
-        let f = (ls - n).radians                      // argument of latitude
+        let lsDeg = n + w + m                          // Moon mean longitude (deg)
+        let sunLon = sun(date: date).lon
+        let dm = (lsDeg - sunLon).radians              // D = mean elongation
+        let f = (w + m).radians                        // F = argument of latitude (Lm − N)
 
         lon += -1.274 * sin(mm - 2 * dm).degrees
              + 0.658 * sin(2 * dm).degrees
