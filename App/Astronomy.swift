@@ -150,6 +150,12 @@ struct CameraProjection {
         let y = cy - focal * d.dot(up) / depth     // screen y grows downward
         return (x, y, depth)
     }
+
+    /// Same projection, as a drawable screen point (depth discarded).
+    func point(_ d: Vec3) -> CGPoint? {
+        guard let p = project(d) else { return nil }
+        return CGPoint(x: p.x, y: p.y)
+    }
 }
 
 /// Focal length in pixels from the sensor's long-side FOV.

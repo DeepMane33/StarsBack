@@ -179,7 +179,7 @@ final class SkyRenderer {
                                                    latitudeDeg: d.lat, lstDeg: d.lst)
             // Project via alt/az (world N-E-U frame) — NOT the raw
             // equatorial vector, which lives in a different frame.
-            if alt > -4, let pt = d.proj.project(dirFromAltAz(alt: alt, az: az)) {
+            if alt > -4, let pt = d.proj.point(dirFromAltAz(alt: alt, az: az)) {
                 let fade = smoothstep(-2, 12, alt)
                 d.ctx.setAlpha(0.05 * strength * fade)
                 glow(at: pt, radius: radius, color: (0.72, 0.70, 0.85), in: d.ctx)
@@ -211,7 +211,7 @@ final class SkyRenderer {
             let brightness = pow(10, -0.4 * (star.mag - 1.0))
             let alpha = pow(brightness, 0.35) * vis * horizonFade * (0.35 + 0.65 * d.darkness)
             guard alpha > 0.02,
-                  let pt = d.proj.project(dirFromAltAz(alt: alt, az: az)) else { continue }
+                  let pt = d.proj.point(dirFromAltAz(alt: alt, az: az)) else { continue }
 
             let color = starColor(bv: star.bv)
             let radius = 0.9 + 2.4 * pow(alpha, 0.7)
@@ -233,7 +233,7 @@ final class SkyRenderer {
             let (ra, dec) = Ephemeris.planet(planet, date: params.date)
             let (alt, az) = equatorialToHorizontal(raDeg: ra, decDeg: dec,
                                                    latitudeDeg: d.lat, lstDeg: d.lst)
-            guard alt > 0, let pt = d.proj.project(dirFromAltAz(alt: alt, az: az)) else { continue }
+            guard alt > 0, let pt = d.proj.point(dirFromAltAz(alt: alt, az: az)) else { continue }
 
             let color = planetColor(planet)
             let radius = 2.2 + max(0, 1.0 - planet.displayMagnitude) * 0.8
@@ -252,7 +252,7 @@ final class SkyRenderer {
         let moon = Ephemeris.moon(date: params.date)
         let (alt, az) = equatorialToHorizontal(raDeg: moon.ra, decDeg: moon.dec,
                                                latitudeDeg: d.lat, lstDeg: d.lst)
-        guard alt > -2, let pt = d.proj.project(dirFromAltAz(alt: alt, az: az)) else { return }
+        guard alt > -2, let pt = d.proj.point(dirFromAltAz(alt: alt, az: az)) else { return }
 
         // Real Moon ≈ 0.5° across; we draw ~2.5× so kids can SEE and DRAG it.
         let r = max(7.0, d.proj.focal * 0.014)
@@ -317,7 +317,7 @@ final class SkyRenderer {
         for (i, star) in pendingTrace.enumerated() {
             let (alt, az) = equatorialToHorizontal(raDeg: star.ra, decDeg: star.dec,
                                                    latitudeDeg: d.lat, lstDeg: d.lst)
-            guard alt > 0, let pt = d.proj.project(dirFromAltAz(alt: alt, az: az)) else { continue }
+            guard alt > 0, let pt = d.proj.point(dirFromAltAz(alt: alt, az: az)) else { continue }
             let found = i < pendingFound
             ring(at: pt, radius: 7, color: found ? .gold : .lavender, filled: found, in: d.ctx)
             drawLabel("\(i + 1)", at: pt, radius: 7, in: d.ctx, small: true)
@@ -326,7 +326,7 @@ final class SkyRenderer {
         if let target = pendingTarget {
             let (alt, az) = equatorialToHorizontal(raDeg: target.ra, decDeg: target.dec,
                                                    latitudeDeg: d.lat, lstDeg: d.lst)
-            guard alt > 0, let pt = d.proj.project(dirFromAltAz(alt: alt, az: az)) else { return }
+            guard alt > 0, let pt = d.proj.point(dirFromAltAz(alt: alt, az: az)) else { return }
             ring(at: pt, radius: 16, color: .gold, filled: false, in: d.ctx, width: 1.6)
             d.ctx.setStrokeColor(UIColor(Theme.gold).withAlphaComponent(0.8).cgColor)
             d.ctx.setLineWidth(1.4)
