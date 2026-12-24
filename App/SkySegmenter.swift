@@ -44,7 +44,16 @@ final class SkySegmenter {
     private let smoothing: Double = 0.5
 
     init() throws {
-        guard let packageURL = Bundle.main.url(forResource: "SkySegSmall", withExtension: "mlpackage") else {
+        // Prefer the precompiled .mlmodelc we ship: Xcode app playgrounds
+        // can't set COREML_CODEGEN_LANGUAGE, so a bundled .mlpackage breaks
+        // GUI builds ("No predominant language detected"). Fall back to an
+        // .mlpackage if that's what's in the bundle (Playgrounds layout).
+        let resourceURL: URL
+        if let compiled = Bundle.main.url(forResource: "SkySegSmall", withExtension: "mlmodelc") {
+            resourceURL = compiled
+        } else if let package = Bundle.main.url(forResource: "SkySegSmall", withExtension: "mlpackage") {
+            resourceURL = package
+        } else {
             throw SegmenterError.modelMissing
         }
         do {
@@ -52,11 +61,17 @@ final class SkySegmenter {
             // then load the compiled artefact. Loading a raw mlpackage
             // makes Core ML compile lazily on first use — which would
             // stall the first camera frame instead of this background
-            // init. See compileOnce for the caching details.
-            let compiledURL = try Self.compileOnce(packageURL)
+            // init. See compileOnce for the caching details. An
+            // .mlmodelc is already compiled and passes through untouched.
+            let resolved: URL
+            if resourceURL.pathExtension == "mlpackage" {
+                resolved = try Self.compileOnce(resourceURL)
+            } else {
+                resolved = resourceURL
+            }
             let config = MLModelConfiguration()
             config.computeUnits = .all            // let Core ML pick the Neural Engine
-            let mlModel = try MLModel(contentsOf: compiledURL, configuration: config)
+            let mlModel = try MLModel(contentsOf: resolved, configuration: config)
             self.model = try VNCoreMLModel(for: mlModel)
         } catch let e as SegmenterError {
             throw e
@@ -136,7 +151,7 @@ final class SkySegmenter {
     /// Models declare outputs differently: image outputs arrive as pixel
     /// buffers, tensors as MLMultiArray. Handle BOTH — this must work
     /// no matter how the model was converted.
-    private static func maskImage(from request: VNCoreMLRequest) -> CIImage? {
+    private static func maskImage(from request: VNRequest) -> CIImage? {
         if let obs = request.results?.first as? VNPixelBufferObservation {
             return CIImage(cvPixelBuffer: obs.pixelBuffer)
         }
