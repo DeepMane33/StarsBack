@@ -418,7 +418,7 @@ final class AppModel: NSObject, ObservableObject {
         )
         let moon = Ephemeris.moon(date: date)
         let lst = localSiderealDegrees(jd: julianDate(from: date), longitudeEast: params.longitude)
-        let (alt, az) = equatorialToHorizontal(raDeg: moon.ra, dec: moon.dec,
+        let (alt, az) = equatorialToHorizontal(raDeg: moon.ra, decDeg: moon.dec,
                                                latitudeDeg: params.latitude, lstDeg: lst)
         guard alt > -2 else { return nil }
         let ca = cos(alt.radians)

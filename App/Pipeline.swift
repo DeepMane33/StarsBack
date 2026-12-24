@@ -119,7 +119,7 @@ final class Pipeline: @unchecked Sendable {
         if seg == nil {
             stateLock.lock()
             let buf = pendingBuffer
-            let inp = input
+            let inp: PipelineInput? = input
             stateLock.unlock()
             if let buf, let inp { render(buffer: buf, mask: nil, input: inp) }
         }
@@ -131,7 +131,7 @@ final class Pipeline: @unchecked Sendable {
         self.input = input
         pendingBuffer = buffer
         let buf = pendingBuffer
-        let inp = input
+        let inp: PipelineInput? = input
         let seg = segmenter
         stateLock.unlock()
 

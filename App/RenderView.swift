@@ -36,7 +36,7 @@ final class SkyMTKView: MTKView {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("not used") }
+    required init(coder: NSCoder) { fatalError("not used") }
 
     private func configure() {
         guard let device else { return }
