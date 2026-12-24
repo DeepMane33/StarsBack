@@ -1,0 +1,75 @@
+[
+  {
+    "metadataOutputVersion" : "3.0",
+    "shortDescription" : "Finds the sky in a photograph. Takes a 384x384 RGB image and returns a single-channel coverage map, 0 where the pixel is not sky and 1 where it is.",
+    "outputSchema" : [
+      {
+        "height" : "384",
+        "colorspace" : "Grayscale16Half",
+        "isOptional" : "0",
+        "width" : "384",
+        "isColor" : "0",
+        "formattedType" : "Image (Grayscale16Half 384 × 384)",
+        "hasSizeFlexibility" : "0",
+        "type" : "Image",
+        "shortDescription" : "Sky coverage, 0 to 1. A soft matte, not a stencil.",
+        "name" : "sky"
+      }
+    ],
+    "storagePrecision" : "Float16",
+    "modelParameters" : [
+
+    ],
+    "specificationVersion" : 8,
+    "mlProgramOperationTypeHistogram" : {
+      "Ios16.upsampleBilinear" : 38,
+      "Ios16.sigmoid" : 1,
+      "Ios17.cast" : 1,
+      "Ios17.conv" : 119,
+      "Ios17.mul" : 2,
+      "Ios16.relu" : 112,
+      "Ios17.concat" : 51,
+      "Ios16.maxPool" : 33,
+      "Ios17.sub" : 1,
+      "Ios17.add" : 11
+    },
+    "computePrecision" : "Mixed (Float16, Float32, Int32)",
+    "isUpdatable" : "0",
+    "stateSchema" : [
+
+    ],
+    "availability" : {
+      "macOS" : "14.0",
+      "tvOS" : "17.0",
+      "visionOS" : "1.0",
+      "watchOS" : "10.0",
+      "iOS" : "17.0",
+      "macCatalyst" : "17.0"
+    },
+    "modelType" : {
+      "name" : "MLModelType_mlProgram"
+    },
+    "inputSchema" : [
+      {
+        "height" : "384",
+        "colorspace" : "RGB",
+        "isOptional" : "0",
+        "width" : "384",
+        "isColor" : "1",
+        "formattedType" : "Image (Color 384 × 384)",
+        "hasSizeFlexibility" : "0",
+        "type" : "Image",
+        "shortDescription" : "The photograph, squashed to 384x384.",
+        "name" : "image"
+      }
+    ],
+    "userDefinedMetadata" : {
+      "com.github.apple.coremltools.conversion_date" : "2026-08-07",
+      "com.github.apple.coremltools.source" : "torch==2.13.0",
+      "com.github.apple.coremltools.version" : "9.0",
+      "com.github.apple.coremltools.source_dialect" : "TorchScript"
+    },
+    "generatedClassName" : "SkySegSmall",
+    "method" : "predict"
+  }
+]

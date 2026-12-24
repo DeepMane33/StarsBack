@@ -57,13 +57,19 @@ let package = Package(
                 // about unhandled files at the package root.
                 "README.md",
                 "LICENCES.md",
-                ".gitignore"
+                ".gitignore",
+                // Shipped precompiled (.mlmodelc) instead: Xcode's app
+                // playground targets can't set COREML_CODEGEN_LANGUAGE,
+                // so an .mlpackage breaks GUI builds with "No predominant
+                // language detected". Keep the source package on disk,
+                // excluded from the target.
+                "Resources/SkySegSmall.mlpackage"
             ],
             sources: ["App"],
             resources: [
-                // .copy keeps the mlpackage as a directory in the bundle,
-                // which is exactly what MLModel(contentsOf:) expects.
-                .copy("Resources/SkySegSmall.mlpackage"),
+                // Precompiled model — copied verbatim, no coremlc codegen
+                // step (that step is what fails in app playgrounds).
+                .copy("Resources/SkySegSmall.mlmodelc"),
                 .copy("Resources/DemoPhoto.jpg")
             ]
         )
